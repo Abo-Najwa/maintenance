@@ -224,6 +224,10 @@ input.actual { width: 110px; }
 
 /* ---------- لوحة المدير ---------- */
 .periods .chip { background: #fff; cursor: pointer; }
+.push-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff6dd; border: 1px solid #efdfae; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; color: var(--text); text-align: start; }
+.login-card .check { margin-bottom: 14px; justify-content: center; }
+.push-box.on { background: #eefaf4; border-color: #bfdccd; }
+.push-box p { flex: 1; min-width: 200px; margin: 0; }
 .location { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .location .ok { color: #1f7a4d; font-weight: 700; }
 .location .warn { color: #b45309; font-weight: 700; }

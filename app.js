@@ -22,6 +22,7 @@ function renderLogin() {
         <p>سجّل دخولك للمتابعة</p>
         <label class="field"><span>اسم المستخدم أو الإيميل</span><input name="username" required autocomplete="username" autocapitalize="off" dir="ltr"></label>
         <label class="field"><span>كلمة المرور</span><input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
+        <label class="check"><input type="checkbox" name="keep"${Push.installed() || keeping() ? ' checked' : ''}> تذكرني على هذا الجهاز</label>
         <button class="btn primary block" type="submit">دخول</button>
       </form>
     </main>`;
@@ -32,9 +33,11 @@ function renderLogin() {
     submit.disabled = true;
     submit.textContent = 'جاري الدخول...';
     try {
+      setKeeping(form.elements.keep.checked);
       const user = await signIn(form.elements.username.value, form.elements.password.value);
       startLive();
-      const start = user.role === 'manager' ? '#/dashboard' : '#/apps';
+      /* لو جاء من إشعار نوديه لنفس البلاغ */
+      const start = location.hash.startsWith('#/tickets/view/') ? location.hash : user.role === 'manager' ? '#/dashboard' : '#/apps';
       if (location.hash === start) render();
       else location.hash = start;
     } catch (err) {
@@ -48,6 +51,7 @@ function renderLogin() {
 
 async function logout() {
   closeModal();
+  await Push.disable().catch(() => {}); /* ما توصله إشعارات بعد الخروج */
   await signOut();
   if (location.hash) location.hash = '';
   else render();
@@ -77,6 +81,7 @@ function renderLauncher(user) {
       </section>
     </main>`;
   $('#logout').addEventListener('click', logout);
+  Push.mount($('.launcher section'), user);
 }
 
 /* ---------- الإعدادات (للمدير) ---------- */
@@ -196,6 +201,7 @@ function renderApp(user, app, pageKey, param) {
   $('.backdrop').addEventListener('click', () => shell.classList.remove('open'));
   $$('.sidebar a').forEach((a) => a.addEventListener('click', () => shell.classList.remove('open')));
   page.mount?.($('#content'));
+  if (!pageKey && app !== Settings) Push.mount($('#content'), user);
   return true;
 }
 
@@ -271,6 +277,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 
 async function boot() {
   $('#root').innerHTML = '<main class="loading" role="status">جاري التحميل...</main>';
+  Push.init();
   const { data: { session } } = await sb.auth.getSession();
   if (session) {
     DB.me = session.user.id;

@@ -1,18 +1,31 @@
 'use strict';
 /* الاتصال بـ Supabase: الدخول، تحميل البيانات، العمليات، والصور */
 
-/* جلسة مستقلة لكل تبويب: إغلاق التبويب يسجل الخروج، وكل تبويب ممكن يكون بحساب مختلف */
+/* الافتراضي: جلسة مستقلة لكل تبويب، وإغلاقه يسجل الخروج.
+   مع «تذكرني» تنحفظ الجلسة على الجهاز (للجوالات الشخصية) */
 const TAB_KEY = 'hms.tab';
+const KEEP_KEY = 'hms.keep';
+const SAVED_SESSION = 'hms-auth';
 if (!sessionStorage.getItem(TAB_KEY)) sessionStorage.setItem(TAB_KEY, uid());
 
+const keeping = () => (sessionStorage.getItem(KEEP_KEY) ?? (localStorage.getItem(SAVED_SESSION) ? '1' : '0')) === '1';
+const setKeeping = (keep) => sessionStorage.setItem(KEEP_KEY, keep ? '1' : '0');
+const tabSession = `hms-auth-${sessionStorage.getItem(TAB_KEY)}`;
+const savedName = (key) => key.replace(tabSession, SAVED_SESSION);
+const authStorage = {
+  getItem: (key) => (keeping() ? localStorage.getItem(savedName(key)) : sessionStorage.getItem(key)),
+  setItem: (key, value) => (keeping() ? localStorage.setItem(savedName(key), value) : sessionStorage.setItem(key, value)),
+  removeItem: (key) => (keeping() ? localStorage.removeItem(savedName(key)) : sessionStorage.removeItem(key)),
+};
+
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { storage: sessionStorage, storageKey: `hms-auth-${sessionStorage.getItem(TAB_KEY)}`, detectSessionInUrl: false },
+  auth: { storage: authStorage, storageKey: keeping() ? SAVED_SESSION : tabSession, detectSessionInUrl: false },
 });
 
 /* ---------- الأخطاء ---------- */
 function apiError(error) {
   const message = error?.message || String(error);
-  const notReady = 'قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 04 بالترتيب)';
+  const notReady = 'قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 05 بالترتيب)';
   const known = {
     PGRST202: notReady,
     PGRST205: notReady,
@@ -36,15 +49,16 @@ async function deleteRow(table, id) {
   if (!unwrap(await sb.from(table).delete().eq('id', id).select('id')).length) throw new Error('ما عندك صلاحية أو السجل لم يعد موجوداً');
 }
 
-/* إنشاء الحسابات وكلمات المرور يحتاج المفتاح السري، فيتم في دالة على السيرفر */
-async function manageUser(body) {
-  const { data, error } = await sb.functions.invoke('manage-user', { body });
+/* دوال السيرفر: إنشاء الحسابات والإشعارات */
+async function invoke(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
   if (!error) return data;
   const reply = await error.context?.json?.().catch(() => null);
   if (reply?.error) throw new Error(reply.error);
-  if (error.name === 'FunctionsFetchError' || error.context?.status === 404) throw new Error('دالة manage-user غير منشورة في Supabase (الخطوات داخل ملفها)');
+  if (error.name === 'FunctionsFetchError' || error.context?.status === 404) throw new Error(`دالة ${name} غير منشورة في Supabase (الخطوات داخل ملفها)`);
   throw apiError(error);
 }
+const manageUser = (body) => invoke('manage-user', body);
 
 /* ---------- تحميل البيانات ---------- */
 /* Supabase يرجع 1000 سطر كحد أقصى في الطلب، فنكمل على دفعات */
