@@ -200,6 +200,7 @@ const Tickets = (() => {
     if (isManager(user) && open) actions.push(`<a class="btn" href="#/store/new-out/${t.id}">${icon('stockOut')} صرف مواد</a>`);
     actions.push('<button class="btn" data-act="note">إضافة ملاحظة</button>');
     actions.push(`<button class="btn" data-act="print">${icon('printer')} طباعة</button>`);
+    if (['admin', 'manager'].includes(user.role)) actions.push(`<button class="btn danger" data-act="delete">${icon('x')} حذف البلاغ</button>`);
 
     const materials = DB.data.vouchers.filter((v) => v.ticketId === t.id)
       .flatMap((v) => v.lines.map((l) => ({ v, l, item: DB.item(l.itemId) })));
@@ -249,6 +250,20 @@ const Tickets = (() => {
         loadPhotos(root);
         const handlers = {
           print: () => window.print(),
+          delete: async () => {
+            const keep = materials.length ? ' سندات الصرف تبقى والمواد ما ترجع للمخزون.' : '';
+            if (!confirm(`حذف البلاغ #${t.no} نهائياً مع صوره وسجله؟ ما تقدر تسترجعه.${keep}`)) return;
+            try {
+              const paths = await save(() => rpc('delete_ticket', { p_ticket: t.id }));
+              /* لو تعذر مسح الملفات يبقى البلاغ محذوف */
+              if (paths?.length) await sb.storage.from('ticket-photos').remove(paths).catch(() => {});
+              toast(`انحذف البلاغ #${t.no}`);
+              location.hash = '#/tickets/list';
+            } catch (err) {
+              toast(err.message, 'error');
+              render();
+            }
+          },
           assign: () => assignModal(t),
           start: async () => {
             $('[data-act=start]', root).disabled = true;

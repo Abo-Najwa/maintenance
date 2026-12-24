@@ -12,7 +12,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 /* ---------- الأخطاء ---------- */
 function apiError(error) {
   const message = error?.message || String(error);
-  const notReady = 'قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (01_schema.sql ثم 03_hotels_location.sql)';
+  const notReady = 'قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 04 بالترتيب)';
   const known = {
     PGRST202: notReady,
     PGRST205: notReady,
