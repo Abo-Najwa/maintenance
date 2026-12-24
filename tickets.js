@@ -24,10 +24,10 @@ const Tickets = (() => {
   const priority = (t) => `<span class="badge p-${t.priority}">${PRIORITIES[t.priority]}</span>`;
 
   const ticketTable = (list, empty) => table(
-    ['رقم البلاغ', 'الموقع', 'التخصص', 'الأولوية', 'الحالة', 'الفني', 'التاريخ'],
+    ['رقم البلاغ', 'الفندق', 'الموقع', 'التخصص', 'الأولوية', 'الحالة', 'الفني', 'التاريخ'],
     list.map((t) => ({
       href: `#/tickets/view/${t.id}`,
-      cells: [`<b>#${t.no}</b>`, esc(place(t)), CATEGORIES[t.category], priority(t), badge(t),
+      cells: [`<b>#${t.no}</b>`, esc(t.hotel || '—'), esc(place(t)), CATEGORIES[t.category], priority(t), badge(t),
         esc(t.assignedTo ? DB.userName(t.assignedTo) : '—'), fmtDate(t.createdAt)],
     })),
     empty,
@@ -75,6 +75,7 @@ const Tickets = (() => {
           <div class="chips">${chips}</div>
           <div class="filters">
             <input type="search" id="q" placeholder="ابحث برقم البلاغ أو الغرفة أو الوصف...">
+            <select id="hotel"><option value="">كل الفنادق</option>${hotelOptions()}</select>
             <select id="cat"><option value="">كل التخصصات</option>${options(CATEGORIES)}</select>
           </div>
           <div id="results"></div>
@@ -83,13 +84,16 @@ const Tickets = (() => {
         const draw = () => {
           const q = $('#q', root).value.trim().toLowerCase();
           const cat = $('#cat', root).value;
+          const hotel = $('#hotel', root).value;
           const rows = list.filter((t) => (!status || t.status === status)
             && (!cat || t.category === cat)
-            && (!q || `${t.no} ${place(t)} ${t.description}`.toLowerCase().includes(q)));
+            && (!hotel || t.hotel === hotel)
+            && (!q || `${t.no} ${t.hotel} ${place(t)} ${t.description}`.toLowerCase().includes(q)));
           $('#results', root).innerHTML = ticketTable(sorted(rows), 'لا توجد بلاغات مطابقة');
         };
         $('#q', root).addEventListener('input', draw);
         $('#cat', root).addEventListener('change', draw);
+        $('#hotel', root).addEventListener('change', draw);
         draw();
       },
     };
@@ -101,6 +105,7 @@ const Tickets = (() => {
       html: `
         ${pageHeader('plus', 'بلاغ جديد', 'بلاغات الصيانة / بلاغ جديد')}
         <form class="card form" id="ticket-form">
+          <label class="field full"><span>اسم الفندق</span><select name="hotel" required><option value="">اختر الفندق...</option>${hotelOptions(localStorage.getItem('hms.hotel'))}</select></label>
           <div class="field">
             <span>مكان المشكلة</span>
             <div class="segmented">
@@ -118,11 +123,35 @@ const Tickets = (() => {
           </div>
           <label class="field full"><span>وصف المشكلة</span><textarea name="description" rows="3" required maxlength="1000"></textarea></label>
           <div class="field full"><span>صور المشكلة (اختياري)</span><div id="photos"></div></div>
+          <div class="field full"><span>موقع البلاغ</span>
+            <div class="location"><span id="location-state" role="status"></span><button type="button" class="btn small" id="locate">تحديد من جديد</button></div>
+            <p class="hint">مع البلاغ يتسجل موقعك الحالي وعنوان جهازك (IP) ونوعه.</p>
+          </div>
           <div class="form-actions full"><button class="btn primary" type="submit">${icon('send')} إرسال للمشرف</button><a class="btn" href="#/tickets">إلغاء</a></div>
         </form>`,
       mount(root) {
         const form = $('#ticket-form', root);
         const picker = photoPicker($('#photos', root));
+        /* نحدد الموقع أول ما يفتح النموذج، ونعيد تحديده مع كل صورة */
+        let located = null;
+        let latest = Promise.resolve();
+        const locate = () => {
+          const state = $('#location-state', root);
+          state.className = '';
+          state.textContent = 'جاري تحديد الموقع...';
+          const request = getLocation().then((result) => {
+            if (result.status === 'ok' || located?.status !== 'ok') located = result;
+            if (request !== latest) return;
+            state.className = located.status === 'ok' ? 'ok' : 'warn';
+            state.textContent = located.status === 'ok' ? `تم تحديد الموقع (دقة تقريبية ±${located.accuracy} م)`
+              : located.status === 'denied' ? 'ما سمحت بالموقع. فعّله من إعدادات المتصفح ثم اضغط «تحديد من جديد»'
+                : 'تعذر تحديد الموقع';
+          });
+          latest = request;
+        };
+        $('#locate', root).addEventListener('click', locate);
+        $('#photos', root).addEventListener('change', locate);
+        locate();
         form.addEventListener('change', (e) => {
           if (e.target.name !== 'place') return;
           const isRoom = e.target.value === 'room';
@@ -136,11 +165,17 @@ const Tickets = (() => {
           try {
             const v = Object.fromEntries(new FormData(form));
             if (!v.room.trim() || !v.description.trim()) throw new Error('عبّئ المكان ووصف المشكلة');
+            /* ما نعلّق الإرسال لو تأخر الموقع */
+            await Promise.race([latest, new Promise((r) => setTimeout(r, 12000))]);
+            const at = located || { status: 'unavailable' };
             const photos = await Photos.upload(await picker.get());
             const id = await save(() => rpc('create_ticket', {
+              p_hotel: v.hotel, p_lat: at.lat ?? null, p_lng: at.lng ?? null, p_accuracy: at.accuracy ?? null,
+              p_location_status: at.status, p_device_id: deviceId(),
               p_place: v.place, p_room: v.room.trim(), p_category: v.category, p_priority: v.priority,
               p_description: v.description.trim(), p_photos: photos,
             }));
+            localStorage.setItem('hms.hotel', v.hotel);
             celebrate('تم إرسال البلاغ لمشرف الصيانة');
             location.hash = `#/tickets/view/${id}`;
           } catch (err) {
@@ -169,6 +204,7 @@ const Tickets = (() => {
     const materials = DB.data.vouchers.filter((v) => v.ticketId === t.id)
       .flatMap((v) => v.lines.map((l) => ({ v, l, item: DB.item(l.itemId) })));
     const info = [
+      ['الفندق', esc(t.hotel || '—')],
       ['الموقع', esc(place(t))],
       ['التخصص', CATEGORIES[t.category]],
       ['المُبلّغ', `${esc(DB.userName(t.createdBy))}`],
@@ -181,7 +217,7 @@ const Tickets = (() => {
 
     return {
       html: `
-        ${pageHeader('wrench', `بلاغ #${t.no}`, `بلاغات الصيانة / ${esc(place(t))}`, `${priority(t)} ${badge(t)}`)}
+        ${pageHeader('wrench', `بلاغ #${t.no}`, `بلاغات الصيانة / ${esc([t.hotel, place(t)].filter(Boolean).join(' — '))}`, `${priority(t)} ${badge(t)}`)}
         <div class="toolbar no-print">${actions.join('')}</div>
         <section class="card">
           <dl class="info">${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
@@ -189,6 +225,7 @@ const Tickets = (() => {
           <p class="pre">${esc(t.description)}</p>
           ${t.photos.length ? `<h2>صور البلاغ</h2>${photoGrid(t.photos)}` : ''}
         </section>
+        ${isManager(user) ? originCard(t.origin) : ''}
         ${t.closePhotos.length ? `
           <section class="card ${open ? '' : 'done'}">
             <h2>${open ? 'صور الإقفال السابق' : 'ما تم عمله وصور الإقفال'}</h2>
@@ -232,6 +269,26 @@ const Tickets = (() => {
         $$('[data-act]', root).forEach((b) => b.addEventListener('click', () => handlers[b.dataset.act]()));
       },
     };
+  }
+
+  /* موقع وجهاز رافع البلاغ (للمدير والمشرف) */
+  function originCard(o) {
+    if (!o) return '<section class="card" id="origin"><h2>موقع وجهاز رافع البلاغ</h2><p class="hint">ما فيه بيانات موقع لهذا البلاغ</p></section>';
+    const location = o.status === 'ok'
+      ? `<a class="btn small" href="https://www.google.com/maps?q=${Number(o.lat)},${Number(o.lng)}" target="_blank" rel="noopener">فتح في خرائط قوقل</a>`
+      : o.status === 'denied' ? 'الموظف ما سمح بالموقع' : 'تعذر تحديد الموقع';
+    const rows = [
+      ['الموقع', location],
+      ...(o.status === 'ok' ? [
+        ['الإحداثيات', `<span class="ltr">${Number(o.lat).toFixed(6)}, ${Number(o.lng).toFixed(6)}</span>`],
+        ['دقة الموقع', `±${Math.round(o.accuracy)} متر تقريباً`],
+      ] : []),
+      ['عنوان الجهاز (IP)', `<span class="ltr">${esc(o.ip || '—')}</span>`],
+      ['نوع الجهاز', esc(deviceName(o.agent))],
+      ['رمز الجهاز', `<span class="ltr">${esc(o.deviceId || '—')}</span>`],
+    ];
+    return `<section class="card" id="origin"><h2>موقع وجهاز رافع البلاغ</h2>
+      <dl class="info">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`;
   }
 
   /* ---------- النوافذ ---------- */

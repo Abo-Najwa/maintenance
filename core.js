@@ -21,6 +21,17 @@ const CATEGORIES = {
 };
 const PRIORITIES = { normal: 'عادي', high: 'مهم', urgent: 'عاجل' };
 const STATUSES = { new: 'جديد', assigned: 'موجّه للفني', progress: 'قيد التنفيذ', closed: 'مغلق' };
+/* أسماء الفنادق: أضف أو عدّل من هنا */
+const HOTELS = [
+  'العليان قراند',
+  'العليان الذهبي',
+  'العليان أجياد',
+  'العليان الحرم',
+  'العليان الخليل',
+  'العليان الماسي',
+  'العليان الفضي',
+  'العليان رويال',
+];
 const UNITS = ['حبة', 'متر', 'لتر', 'كيلو', 'كرتون', 'طقم', 'لفة'];
 
 /* ---------- أدوات عامة ---------- */
@@ -48,6 +59,41 @@ function todayInput() {
 const options = (map, selected) => Object.entries(map)
   .map(([v, label]) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(label)}</option>`)
   .join('');
+
+const hotelOptions = (selected) => HOTELS
+  .map((h) => `<option value="${esc(h)}"${h === selected ? ' selected' : ''}>${esc(h)}</option>`)
+  .join('');
+
+/* ---------- موقع رافع البلاغ وجهازه ---------- */
+function getLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve({ status: 'unavailable' });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve({ status: 'ok', lat: coords.latitude, lng: coords.longitude, accuracy: Math.round(coords.accuracy) }),
+      (err) => resolve({ status: err.code === 1 ? 'denied' : 'unavailable' }),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
+    );
+  });
+}
+
+/* رمز ثابت لكل متصفح: عنوان الشبكة (IP) ممكن يكون واحد لكل أجهزة الفندق */
+function deviceId() {
+  let id = localStorage.getItem('hms.device');
+  if (!id) {
+    id = Math.random().toString(36).slice(2, 10).toUpperCase();
+    localStorage.setItem('hms.device', id);
+  }
+  return id;
+}
+
+function deviceName(agent = '') {
+  if (!agent) return '—';
+  const system = [[/iPhone/, 'آيفون'], [/iPad/, 'آيباد'], [/Android/, 'أندرويد'], [/Windows/, 'ويندوز'], [/Mac OS/, 'ماك'], [/Linux/, 'لينكس']]
+    .find(([pattern]) => pattern.test(agent))?.[1] || 'جهاز غير معروف';
+  const browser = [[/Edg(A|iOS)?\//, 'Edge'], [/SamsungBrowser/, 'متصفح سامسونج'], [/CriOS|Chrome\//, 'Chrome'], [/FxiOS|Firefox\//, 'Firefox'], [/Safari\//, 'Safari']]
+    .find(([pattern]) => pattern.test(agent))?.[1];
+  return browser ? `${system} — ${browser}` : system;
+}
 
 /* ---------- الأيقونات ---------- */
 const ICONS = {

@@ -224,6 +224,9 @@ input.actual { width: 110px; }
 
 /* ---------- لوحة المدير ---------- */
 .periods .chip { background: #fff; cursor: pointer; }
+.location { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.location .ok { color: #1f7a4d; font-weight: 700; }
+.location .warn { color: #b45309; font-weight: 700; }
 .periods .chip.active { background: var(--nav); }
 .custom { display: inline-flex; gap: 10px; flex-wrap: wrap; }
 .custom label { display: inline-flex; align-items: center; gap: 6px; }

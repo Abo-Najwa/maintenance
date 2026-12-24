@@ -158,7 +158,7 @@ const Warehouse = (() => {
     const partyField = type === 'in'
       ? '<label class="field"><span>المورّد</span><input name="party" required maxlength="80" placeholder="اسم المورّد أو المحل"></label>'
       : `<label class="field"><span>المستلم (الفني)</span><select name="party" required><option value="">اختر...</option>${techs.map((u) => `<option value="${u.id}"${u.id === ticket?.assignedTo ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
-         <label class="field"><span>رقم البلاغ (اختياري)</span><select name="ticketId"><option value="">بدون بلاغ</option>${openTickets.map((t) => `<option value="${t.id}"${t.id === ticketId ? ' selected' : ''}>#${t.no} — ${esc(t.room)} — ${CATEGORIES[t.category]}</option>`).join('')}</select></label>`;
+         <label class="field"><span>رقم البلاغ (اختياري)</span><select name="ticketId"><option value="">بدون بلاغ</option>${openTickets.map((t) => `<option value="${t.id}"${t.id === ticketId ? ' selected' : ''}>#${t.no} — ${t.hotel ? `${esc(t.hotel)} — ` : ''}${esc(t.room)} — ${CATEGORIES[t.category]}</option>`).join('')}</select></label>`;
     const itemOptions = DB.data.items.map((i) => `<option value="${i.id}">${esc(i.name)} (${esc(i.code)})</option>`).join('');
     const line = () => `
       <div class="line">

@@ -12,7 +12,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 /* ---------- الأخطاء ---------- */
 function apiError(error) {
   const message = error?.message || String(error);
-  const notReady = 'قاعدة البيانات غير جاهزة. شغّل ملف supabase/01_schema.sql في Supabase';
+  const notReady = 'قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (01_schema.sql ثم 03_hotels_location.sql)';
   const known = {
     PGRST202: notReady,
     PGRST205: notReady,
@@ -55,7 +55,7 @@ async function fetchAll(table, ...order) {
     let query = sb.from(table).select('*', { count: 'exact' });
     order.forEach((column) => { query = query.order(column); });
     const { data, error, count } = await query.range(rows.length, rows.length + 999);
-    if (error) throw apiError(error);
+    if (error) throw Object.assign(apiError(error), { code: error.code });
     rows.push(...data);
     total = data.length ? count : rows.length;
   } while (rows.length < total);
@@ -70,7 +70,7 @@ const groupBy = (rows, key) => rows.reduce((map, row) => {
 
 /* نحول أسماء أعمدة القاعدة إلى الشكل اللي تقرأه الشاشات */
 async function fetchData() {
-  const [profiles, tickets, photos, history, items, vouchers, lines, movements, counts, countLines] = await Promise.all([
+  const [profiles, tickets, photos, history, items, vouchers, lines, movements, counts, countLines, origins] = await Promise.all([
     fetchAll('profiles', 'created_at', 'id'),
     fetchAll('tickets', 'no'),
     fetchAll('ticket_photos', 'id'),
@@ -81,12 +81,17 @@ async function fetchData() {
     fetchAll('stock_movements', 'id'),
     fetchAll('stock_counts', 'created_at', 'id'),
     fetchAll('stock_count_lines', 'count_id', 'item_id'),
+    /* يرجع فاضي لغير المدير. ولو سكربت 03 ما تشغّل نكمل بدونه */
+    fetchAll('ticket_origin', 'ticket_id').catch((err) => { if (err.code === 'PGRST205') return []; throw err; }),
   ]);
   const time = (value) => (value ? Date.parse(value) : 0);
   const photosOf = groupBy(photos, 'ticket_id');
   const historyOf = groupBy(history, 'ticket_id');
   const linesOf = groupBy(lines, 'voucher_id');
   const countLinesOf = groupBy(countLines, 'count_id');
+  const originOf = new Map(origins.map((o) => [o.ticket_id, {
+    status: o.location_status, lat: o.lat, lng: o.lng, accuracy: o.accuracy, ip: o.ip || '', agent: o.user_agent || '', deviceId: o.device_id || '',
+  }]));
   const paths = (id, kind) => (photosOf.get(id) || []).filter((p) => p.kind === kind).map((p) => p.path);
 
   return {
@@ -95,7 +100,7 @@ async function fetchData() {
       specialty: p.specialty || '', shift: p.shift || '', phone: p.phone || '', empNo: p.emp_no || '', notes: p.notes || '',
     })),
     tickets: tickets.map((t) => ({
-      id: t.id, no: t.no, place: t.place, room: t.room, category: t.category, priority: t.priority,
+      id: t.id, no: t.no, hotel: t.hotel || '', origin: originOf.get(t.id) || null, place: t.place, room: t.room, category: t.category, priority: t.priority,
       description: t.description, status: t.status, dept: t.dept, createdBy: t.created_by, createdAt: time(t.created_at),
       assignedTo: t.assigned_to || '', assignedAt: time(t.assigned_at), closedAt: time(t.closed_at), resolution: t.resolution || '',
       photos: paths(t.id, 'report'), closePhotos: paths(t.id, 'close'),

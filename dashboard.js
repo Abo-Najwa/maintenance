@@ -6,6 +6,7 @@ const Dashboard = (() => {
   let period = 'week';
   let custom = { from: '', to: '' };
   let preview = false;
+  let hotel = '';
 
   /* ---------- التواريخ ---------- */
   const isoDay = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -71,13 +72,13 @@ const Dashboard = (() => {
       const createdAt = Date.now() - ((i * 11) % 14) * 86400000 - (3 + (i % 9)) * 3600000;
       const closed = i % 9 !== 4;
       const t = {
-        id: `st${i}`, no: 2000 + i, place: 'room', room: rooms[(i * 5) % rooms.length], category: kinds[k][0], createdAt,
+        id: `st${i}`, no: 2000 + i, hotel: HOTELS[(i * 3) % HOTELS.length], place: 'room', room: rooms[(i * 5) % rooms.length], category: kinds[k][0], createdAt,
         status: closed ? 'closed' : 'assigned', assignedTo: `s${k}`,
         closedAt: closed ? createdAt + (20 + (i * 13) % 130) * 60000 : 0,
         resolution: closed ? kinds[k][3] : '', closePhotos: [],
       };
       tickets.push(t);
-      if (closed && i % 3 === 0) vouchers.push({ type: 'out', date: isoDay(t.closedAt), lines: [{ itemId: `si${k}`, qty: 1 + (i % 2) }] });
+      if (closed && i % 3 === 0) vouchers.push({ ticketId: t.id, type: 'out', date: isoDay(t.closedAt), lines: [{ itemId: `si${k}`, qty: 1 + (i % 2) }] });
     }
     return { users, items, tickets, vouchers };
   }
@@ -135,9 +136,10 @@ const Dashboard = (() => {
     const src = sample ? sampleData() : DB.data;
     const r = range();
     const inRange = (ts) => Boolean(ts) && isoDay(ts) >= r.from && isoDay(ts) <= r.to;
-    const done = src.tickets.filter((t) => t.status === 'closed' && inRange(t.closedAt)).sort((a, b) => b.closedAt - a.closedAt);
-    const created = src.tickets.filter((t) => inRange(t.createdAt));
-    const open = src.tickets.filter((t) => t.status !== 'closed');
+    const tickets = src.tickets.filter((t) => !hotel || t.hotel === hotel);
+    const done = tickets.filter((t) => t.status === 'closed' && inRange(t.closedAt)).sort((a, b) => b.closedAt - a.closedAt);
+    const created = tickets.filter((t) => inRange(t.createdAt));
+    const open = tickets.filter((t) => t.status !== 'closed');
     const late = open.filter((t) => Date.now() - t.createdAt > 86400000);
     const average = (list) => (list.length ? duration(list.reduce((sum, t) => sum + t.closedAt - t.createdAt, 0) / list.length) : '—');
     const userName = (id) => src.users.find((u) => u.id === id)?.name || '—';
@@ -159,7 +161,7 @@ const Dashboard = (() => {
 
     const places = new Map();
     created.forEach((t) => {
-      const key = `${t.place}|${t.room}`;
+      const key = `${t.hotel}|${t.place}|${t.room}`;
       if (!places.has(key)) places.set(key, { t, n: 0, cats: new Set() });
       const p = places.get(key);
       p.n++;
@@ -167,8 +169,17 @@ const Dashboard = (() => {
     });
     const repeated = [...places.values()].filter((p) => p.n > 1).sort((a, b) => b.n - a.n).slice(0, 5);
 
+    const byHotel = HOTELS.map((name) => ({
+      name,
+      created: created.filter((t) => t.hotel === name).length,
+      done: done.filter((t) => t.hotel === name).length,
+      open: open.filter((t) => t.hotel === name).length,
+    }));
+
+    /* عند اختيار فندق نحسب المواد المصروفة على بلاغاته فقط */
+    const ofHotel = new Set(tickets.map((t) => t.id));
     const used = new Map();
-    src.vouchers.filter((v) => v.type === 'out' && v.date >= r.from && v.date <= r.to)
+    src.vouchers.filter((v) => v.type === 'out' && v.date >= r.from && v.date <= r.to && (!hotel || ofHotel.has(v.ticketId)))
       .forEach((v) => v.lines.forEach((l) => used.set(l.itemId, round3((used.get(l.itemId) || 0) + l.qty))));
 
     const notice = sample
@@ -179,7 +190,7 @@ const Dashboard = (() => {
 
     return `
       ${notice}
-      <p class="period">الفترة: <span class="ltr">${esc(r.from)}</span> إلى <span class="ltr">${esc(r.to)}</span></p>
+      <p class="period">الفترة: <span class="ltr">${esc(r.from)}</span> إلى <span class="ltr">${esc(r.to)}</span> · ${esc(hotel || 'كل الفنادق')}</p>
       <div class="stats">
         ${stat(link('#/tickets/list/closed'), 'بلاغات أنجزناها', done.length, 'green', 'check')}
         ${stat(link('#/tickets/list'), 'بلاغات وردت', created.length, 'blue', 'bell')}
@@ -189,10 +200,14 @@ const Dashboard = (() => {
 
       ${r.from !== r.to ? `<section class="card"><h2>البلاغات المنجزة والواردة</h2>${trendChart(cols)}</section>` : ''}
 
+      ${hotel ? '' : `<section class="card" id="by-hotel"><h2>حسب الفندق</h2>${table(['الفندق', 'وردت', 'أنجزنا', 'مفتوحة الآن'], byHotel.map((h) => ({
+        cells: [esc(h.name), h.created, h.done, h.open],
+      })))}</section>`}
+
       <div class="grid2">
         <section class="card"><h2>المنجز حسب التخصص</h2>${categoryBars(done)}</section>
-        <section class="card"><h2>مواقع تكررت أعطالها</h2>${table(['الموقع', 'عدد البلاغات', 'التخصص'], repeated.map((p) => ({
-          cells: [place(p.t), p.n, [...p.cats].join('، ')],
+        <section class="card"><h2>مواقع تكررت أعطالها</h2>${table(['الفندق', 'الموقع', 'عدد البلاغات', 'التخصص'], repeated.map((p) => ({
+          cells: [esc(p.t.hotel || '—'), place(p.t), p.n, [...p.cats].join('، ')],
         })), 'ما فيه موقع تكرر في هذه الفترة')}</section>
       </div>
 
@@ -203,17 +218,17 @@ const Dashboard = (() => {
       })), 'لا يوجد فنيين')}</section>
 
       <section class="card"><h2>سجل الأعمال المنجزة (${done.length})</h2>${table(
-        ['رقم البلاغ', 'الموقع', 'التخصص', 'الفني', 'وش انعمل', 'المدة', 'وقت الإقفال', 'صور الإقفال'],
+        ['رقم البلاغ', 'الفندق', 'الموقع', 'التخصص', 'الفني', 'وش انعمل', 'المدة', 'وقت الإقفال', 'صور الإقفال'],
         done.map((t) => ({
           href: sample ? '' : `#/tickets/view/${t.id}`,
-          cells: [`<b>#${t.no}</b>`, place(t), CATEGORIES[t.category], esc(userName(t.assignedTo)),
+          cells: [`<b>#${t.no}</b>`, esc(t.hotel || '—'), place(t), CATEGORIES[t.category], esc(userName(t.assignedTo)),
             `<span class="wide">${esc(t.resolution)}</span>`, duration(t.closedAt - t.createdAt), fmtDate(t.closedAt),
             t.closePhotos.length ? `<div class="mini">${photoGrid(t.closePhotos.slice(0, 3))}</div>` : '—'],
         })),
         'لا توجد أعمال منجزة في هذه الفترة',
       )}</section>
 
-      <section class="card"><h2>المواد المصروفة</h2>${table(['المادة', 'الكمية'], [...used].sort((a, b) => b[1] - a[1]).map(([id, qty]) => {
+      <section class="card"><h2>المواد المصروفة${hotel ? ' على بلاغات الفندق' : ''}</h2>${table(['المادة', 'الكمية'], [...used].sort((a, b) => b[1] - a[1]).map(([id, qty]) => {
         const item = src.items.find((i) => i.id === id);
         return { cells: [esc(item?.name || 'مادة محذوفة'), `${qty} ${esc(item?.unit || '')}`] };
       }), 'ما تم صرف مواد في هذه الفترة')}</section>`;
@@ -248,6 +263,7 @@ const Dashboard = (() => {
             <label>من <input type="date" name="from" value="${esc(custom.from)}"></label>
             <label>إلى <input type="date" name="to" value="${esc(custom.to)}"></label>
           </span>
+          <select id="dash-hotel" aria-label="الفندق"><option value="">كل الفنادق</option>${hotelOptions(hotel)}</select>
         </div>
         <div id="dash-body"></div>`,
       mount(root) {
@@ -259,6 +275,10 @@ const Dashboard = (() => {
         };
         const redraw = () => { draw(); animateIn(el); countUp(el); };
 
+        $('#dash-hotel', root).addEventListener('change', (e) => {
+          hotel = e.target.value;
+          redraw();
+        });
         $$('[data-period]', root).forEach((chip) => chip.addEventListener('click', () => {
           if (chip.dataset.period === 'custom' && period !== 'custom') {
             custom = range();
