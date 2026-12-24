@@ -1,0 +1,417 @@
+'use strict';
+/* تطبيق مستودع الصيانة: المواد، التوريد، الصرف، الجرد، حركة المخزون */
+
+const Warehouse = (() => {
+  const MOVE_TYPES = { opening: 'رصيد افتتاحي', in: 'توريد', out: 'صرف', adjust: 'تسوية جرد' };
+  const isLow = (i) => i.qty <= i.min;
+  const qtyBadge = (i) => `<span class="badge ${isLow(i) ? 's-new' : 's-closed'}">${i.qty} ${esc(i.unit)}</span>`;
+  const signed = (n) => `<span class="ltr ${n > 0 ? 'plus' : n < 0 ? 'minus' : ''}">${n > 0 ? '+' : ''}${n}</span>`;
+
+  const movesTable = (moves, showItem = true) => table(
+    ['التاريخ', ...(showItem ? ['المادة'] : []), 'النوع', 'الكمية', 'الرصيد بعدها', 'المرجع', 'بواسطة'],
+    [...moves].reverse().map((m) => ({
+      cells: [fmtDate(m.at), ...(showItem ? [esc(DB.item(m.itemId)?.name || 'مادة محذوفة')] : []),
+        MOVE_TYPES[m.type], signed(m.qty), m.balance, esc(m.ref), esc(DB.userName(m.by))],
+    })),
+    'لا توجد حركات',
+  );
+
+  /* ---------- الرئيسية ---------- */
+  function home() {
+    const { items, vouchers, movements } = DB.data;
+    const low = items.filter(isLow);
+    return {
+      html: `
+        ${pageHeader('warehouse', 'مستودع الصيانة', 'المستودع / الرئيسية')}
+        <div class="stats">
+          ${stat('#/store/items', 'عدد المواد', items.length, 'blue', 'box')}
+          ${stat('#/store/items/low', 'وصلت حد الطلب', low.length, 'red', 'alert')}
+          ${stat('#/store/in', 'سندات التوريد', vouchers.filter((v) => v.type === 'in').length, 'green', 'stockIn')}
+          ${stat('#/store/out', 'سندات الصرف', vouchers.filter((v) => v.type === 'out').length, 'amber', 'stockOut')}
+        </div>
+        <div class="tiles">
+          ${tile('#/store/items', 'box', 'المواد')}
+          ${tile('#/store/new-in', 'stockIn', 'توريد مواد')}
+          ${tile('#/store/new-out', 'stockOut', 'صرف مواد')}
+          ${tile('#/store/count', 'clipboard', 'الجرد')}
+          ${tile('#/store/moves', 'history', 'حركة المخزون')}
+        </div>
+        ${low.length ? `<section class="card"><h2>مواد تحتاج طلب</h2>${table(['الرمز', 'المادة', 'الرصيد', 'حد الطلب'], low.map((i) => ({
+          href: `#/store/item/${i.id}`, cells: [esc(i.code), esc(i.name), qtyBadge(i), i.min],
+        })))}</section>` : ''}
+        <section class="card"><h2>آخر الحركات</h2>${movesTable(movements.slice(-8))}</section>`,
+    };
+  }
+
+  /* ---------- المواد ---------- */
+  function itemModal(item) {
+    openModal(item ? 'تعديل مادة' : 'إضافة مادة', `
+      <label class="field"><span>اسم المادة</span><input name="name" required maxlength="80" value="${esc(item?.name)}"></label>
+      <div class="row">
+        <label class="field"><span>التصنيف</span><select name="category">${options(CATEGORIES, item?.category)}</select></label>
+        <label class="field"><span>الوحدة</span><select name="unit">${UNITS.map((u) => `<option${u === item?.unit ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
+      </div>
+      <div class="row">
+        ${item ? '' : '<label class="field"><span>الرصيد الافتتاحي</span><input name="qty" type="number" min="0" step="any" value="0" required></label>'}
+        <label class="field"><span>حد إعادة الطلب</span><input name="min" type="number" min="0" step="any" value="${item?.min ?? 0}" required></label>
+      </div>`, {
+      onSubmit: async (v) => {
+        const name = v.name.trim();
+        if (!name) throw new Error('اكتب اسم المادة');
+        if (DB.data.items.some((i) => i.name === name && i.id !== item?.id)) throw new Error('يوجد مادة بنفس الاسم');
+        await save(() => (item
+          ? updateRow('items', item.id, { name, category: v.category, unit: v.unit, min_qty: round3(v.min) })
+          : rpc('create_item', { p_name: name, p_category: v.category, p_unit: v.unit, p_qty: round3(v.qty), p_min: round3(v.min) })));
+        toast('تم الحفظ');
+      },
+    });
+  }
+
+  function items(user, filter) {
+    const lowOnly = filter === 'low';
+    return {
+      html: `
+        ${pageHeader('box', 'المواد', 'المستودع / المواد', `<button class="btn primary" id="add">${icon('plus')} إضافة مادة</button>`)}
+        <section class="card">
+          <div class="filters">
+            <input type="search" id="q" placeholder="ابحث باسم المادة أو الرمز...">
+            <select id="cat"><option value="">كل التصنيفات</option>${options(CATEGORIES)}</select>
+            <label class="check"><input type="checkbox" id="low"${lowOnly ? ' checked' : ''}> حد الطلب فقط</label>
+          </div>
+          <div id="results"></div>
+        </section>`,
+      mount(root) {
+        const draw = () => {
+          const q = $('#q', root).value.trim().toLowerCase();
+          const cat = $('#cat', root).value;
+          const low = $('#low', root).checked;
+          const list = DB.data.items.filter((i) => (!cat || i.category === cat) && (!low || isLow(i))
+            && (!q || `${i.name} ${i.code}`.toLowerCase().includes(q)));
+          $('#results', root).innerHTML = table(['الرمز', 'المادة', 'التصنيف', 'الرصيد', 'حد الطلب'], list.map((i) => ({
+            href: `#/store/item/${i.id}`, cells: [esc(i.code), esc(i.name), CATEGORIES[i.category], qtyBadge(i), i.min],
+          })), 'لا توجد مواد');
+        };
+        $$('.filters input, .filters select', root).forEach((el) => el.addEventListener('input', draw));
+        $('#add', root).addEventListener('click', () => itemModal());
+        draw();
+      },
+    };
+  }
+
+  function itemPage(user, id) {
+    const item = DB.item(id);
+    if (!item) return null;
+    const moves = DB.data.movements.filter((m) => m.itemId === id);
+    const used = DB.data.vouchers.some((v) => v.lines.some((l) => l.itemId === id));
+    return {
+      html: `
+        ${pageHeader('box', item.name, `المستودع / المواد / <span class="ltr">${esc(item.code)}</span>`,
+          `<button class="btn" id="edit">تعديل</button>${used ? '' : '<button class="btn danger" id="del">حذف</button>'}`)}
+        <section class="card">
+          <dl class="info">
+            <div><dt>الرصيد الحالي</dt><dd>${qtyBadge(item)}</dd></div>
+            <div><dt>حد إعادة الطلب</dt><dd>${item.min} ${esc(item.unit)}</dd></div>
+            <div><dt>التصنيف</dt><dd>${CATEGORIES[item.category]}</dd></div>
+          </dl>
+        </section>
+        <section class="card"><h2>كرت المادة</h2>${movesTable(moves, false)}</section>`,
+      mount(root) {
+        $('#edit', root).addEventListener('click', () => itemModal(item));
+        $('#del', root)?.addEventListener('click', async () => {
+          if (!confirm(`حذف المادة "${item.name}" نهائياً؟`)) return;
+          try {
+            await save(() => deleteRow('items', id));
+            location.hash = '#/store/items';
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      },
+    };
+  }
+
+  /* ---------- سندات التوريد والصرف ---------- */
+  const VOUCHER = {
+    in: { title: 'التوريد', one: 'سند توريد', party: 'المورّد', icon: 'stockIn' },
+    out: { title: 'الصرف', one: 'سند صرف', party: 'المستلم', icon: 'stockOut' },
+  };
+  const partyName = (v) => (v.type === 'out' ? DB.userName(v.party) : v.party);
+
+  function voucherList(type) {
+    const meta = VOUCHER[type];
+    const list = DB.data.vouchers.filter((v) => v.type === type).reverse();
+    return {
+      html: `
+        ${pageHeader(meta.icon, meta.title, `المستودع / ${meta.title}`, `<a class="btn primary" href="#/store/new-${type}">${icon('plus')} ${meta.one} جديد</a>`)}
+        <section class="card">${table(['رقم السند', 'التاريخ', meta.party, 'عدد الأصناف', ...(type === 'out' ? ['البلاغ'] : []), 'بواسطة'],
+          list.map((v) => ({
+            href: `#/store/voucher/${v.id}`,
+            cells: [`<b class="ltr">${esc(v.no)}</b>`, `<span class="ltr">${esc(v.date)}</span>`, esc(partyName(v)), v.lines.length,
+              ...(type === 'out' ? [v.ticketId ? `#${DB.ticket(v.ticketId)?.no ?? '—'}` : '—'] : []), esc(DB.userName(v.by))],
+          })), 'لا توجد سندات بعد')}</section>`,
+    };
+  }
+
+  function voucherForm(user, type, ticketId) {
+    const meta = VOUCHER[type];
+    const openTickets = DB.data.tickets.filter((t) => t.status !== 'closed');
+    const ticket = openTickets.find((t) => t.id === ticketId);
+    const techs = DB.data.users.filter((u) => u.active && ['technician', 'supervisor'].includes(u.role));
+    const partyField = type === 'in'
+      ? '<label class="field"><span>المورّد</span><input name="party" required maxlength="80" placeholder="اسم المورّد أو المحل"></label>'
+      : `<label class="field"><span>المستلم (الفني)</span><select name="party" required><option value="">اختر...</option>${techs.map((u) => `<option value="${u.id}"${u.id === ticket?.assignedTo ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
+         <label class="field"><span>رقم البلاغ (اختياري)</span><select name="ticketId"><option value="">بدون بلاغ</option>${openTickets.map((t) => `<option value="${t.id}"${t.id === ticketId ? ' selected' : ''}>#${t.no} — ${esc(t.room)} — ${CATEGORIES[t.category]}</option>`).join('')}</select></label>`;
+    const itemOptions = DB.data.items.map((i) => `<option value="${i.id}">${esc(i.name)} (${esc(i.code)})</option>`).join('');
+    const line = () => `
+      <div class="line">
+        <label class="field grow"><span>المادة</span><select class="l-item" required><option value="">اختر المادة...</option>${itemOptions}</select></label>
+        <label class="field"><span>المتوفر</span><output class="l-stock">—</output></label>
+        <label class="field"><span>الكمية</span><input class="l-qty" type="number" min="0.001" step="any" required></label>
+        <button type="button" class="icon-btn l-del" aria-label="حذف السطر">${icon('x')}</button>
+      </div>`;
+
+    return {
+      html: `
+        ${pageHeader(meta.icon, `${meta.one} جديد`, `المستودع / ${meta.title}`)}
+        <form class="card" id="voucher-form">
+          <div class="form">
+            <label class="field"><span>التاريخ</span><input type="date" name="date" value="${todayInput()}" required></label>
+            ${partyField}
+          </div>
+          <h2>المواد</h2>
+          <div id="lines">${line()}</div>
+          <button type="button" class="btn" id="add-line">${icon('plus')} إضافة مادة</button>
+          <label class="field"><span>ملاحظات</span><textarea name="notes" rows="2" maxlength="500"></textarea></label>
+          <div class="form-actions"><button class="btn primary" type="submit">${icon('check')} حفظ السند</button><a class="btn" href="#/store/${type}">إلغاء</a></div>
+        </form>`,
+      mount(root) {
+        const form = $('#voucher-form', root);
+        const lines = $('#lines', root);
+        $('#add-line', root).addEventListener('click', () => lines.insertAdjacentHTML('beforeend', line()));
+        lines.addEventListener('click', (e) => {
+          const del = e.target.closest('.l-del');
+          if (del && $$('.line', lines).length > 1) del.closest('.line').remove();
+        });
+        lines.addEventListener('change', (e) => {
+          if (!e.target.matches('.l-item')) return;
+          const item = DB.item(e.target.value);
+          $('.l-stock', e.target.closest('.line')).textContent = item ? `${item.qty} ${item.unit}` : '—';
+        });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const submit = $('[type=submit]', form);
+          submit.disabled = true; /* يمنع حفظ السند مرتين لو الشبكة بطيئة */
+          try {
+            const v = Object.fromEntries(new FormData(form));
+            const rows = $$('.line', lines).map((el) => ({ item_id: $('.l-item', el).value, qty: round3($('.l-qty', el).value) }));
+            if (rows.some((r) => !r.item_id || !(r.qty > 0))) throw new Error('اختر المادة واكتب كمية صحيحة في كل سطر');
+            if (!v.party.trim()) throw new Error(`حدد ${meta.party}`);
+            const id = await save(() => rpc('create_voucher', {
+              p_type: type, p_lines: rows, p_date: v.date,
+              p_supplier: type === 'in' ? v.party.trim() : null,
+              p_recipient: type === 'out' ? v.party : null,
+              p_ticket: v.ticketId || null, p_notes: v.notes.trim(),
+            }));
+            celebrate('تم حفظ السند وتحديث الرصيد');
+            location.hash = `#/store/voucher/${id}`;
+          } catch (err) {
+            toast(err.message, 'error');
+            shake(form);
+            submit.disabled = false;
+          }
+        });
+      },
+    };
+  }
+
+  function voucherPage(user, id) {
+    const v = DB.data.vouchers.find((x) => x.id === id);
+    if (!v) return null;
+    const meta = VOUCHER[v.type];
+    const t = v.ticketId && DB.ticket(v.ticketId);
+    return {
+      html: `
+        ${pageHeader(meta.icon, `${meta.one} ${v.no}`, `المستودع / ${meta.title}`, `<button class="btn no-print" id="print">${icon('printer')} طباعة</button>`)}
+        <section class="card">
+          <dl class="info">
+            <div><dt>التاريخ</dt><dd><span class="ltr">${esc(v.date)}</span></dd></div>
+            <div><dt>${meta.party}</dt><dd>${esc(partyName(v))}</dd></div>
+            ${t ? `<div><dt>البلاغ</dt><dd>${Tickets.roles.includes(user.role) ? `<a href="#/tickets/view/${t.id}">#${t.no}</a>` : `#${t.no}`}</dd></div>` : ''}
+            <div><dt>بواسطة</dt><dd>${esc(DB.userName(v.by))}</dd></div>
+          </dl>
+          ${table(['الرمز', 'المادة', 'الكمية', 'الوحدة'], v.lines.map((l) => {
+            const item = DB.item(l.itemId);
+            return { cells: [esc(item?.code), esc(item?.name), l.qty, esc(item?.unit)] };
+          }))}
+          ${v.notes ? `<h2>ملاحظات</h2><p class="pre">${esc(v.notes)}</p>` : ''}
+          <div class="signatures"><span>توقيع أمين المستودع</span><span>توقيع ${meta.party}</span></div>
+        </section>`,
+      mount(root) { $('#print', root).addEventListener('click', () => window.print()); },
+    };
+  }
+
+  /* ---------- الجرد ---------- */
+  function countPage(user) {
+    const draft = DB.data.counts.find((c) => c.status === 'draft');
+    if (!draft) {
+      const done = DB.data.counts.filter((c) => c.status === 'approved').reverse();
+      return {
+        html: `
+          ${pageHeader('clipboard', 'الجرد', 'المستودع / الجرد', `<button class="btn primary" id="start">${icon('plus')} بدء جرد جديد</button>`)}
+          <section class="card"><h2>الجرود السابقة</h2>${table(['رقم الجرد', 'تاريخ الاعتماد', 'المواد المجرودة', 'المواد المختلفة', 'اعتمده'], done.map((c) => ({
+            href: `#/store/count-view/${c.id}`,
+            cells: [`<b class="ltr">${c.no}</b>`, fmtDate(c.approvedAt), c.lines.length, c.lines.filter((l) => l.diff).length, esc(DB.userName(c.by))],
+          })), 'لم يتم أي جرد بعد')}</section>`,
+        mount(root) {
+          $('#start', root).addEventListener('click', async (e) => {
+            e.currentTarget.disabled = true;
+            try { await save(() => rpc('start_count')); }
+            catch (err) { toast(err.message, 'error'); }
+            render();
+          });
+        },
+      };
+    }
+
+    const diffCell = (entry) => (entry ? signed(round3(entry.actual - entry.system)) : '—');
+    return {
+      html: `
+        ${pageHeader('clipboard', `جرد ${draft.no}`, 'المستودع / الجرد (مسودة)',
+          `<button class="btn green" id="approve">${icon('check')} اعتماد الجرد</button>
+           <button class="btn" id="print">${icon('printer')} طباعة</button>
+           <button class="btn danger" id="cancel">إلغاء الجرد</button>`)}
+        <section class="card">
+          <p class="hint">اكتب الكمية الفعلية لكل مادة (تُحفظ تلقائياً). المادة اللي تتركها فاضية لا يتغير رصيدها. الأرصدة تتعدل عند الاعتماد فقط.</p>
+          <div class="filters"><input type="search" id="q" placeholder="ابحث باسم المادة أو الرمز..."></div>
+          ${table(['الرمز', 'المادة', 'رصيد النظام', 'الكمية الفعلية', 'الفرق'], DB.data.items.map((i) => {
+            const entry = draft.entries[i.id];
+            return { cells: [
+              esc(i.code), esc(i.name), `<span class="sys">${entry ? entry.system : i.qty}</span> ${esc(i.unit)}`,
+              `<input class="actual" type="number" min="0" step="any" data-id="${i.id}" value="${entry ? entry.actual : ''}" aria-label="الكمية الفعلية: ${esc(i.name)}">`,
+              `<span class="diff">${diffCell(entry)}</span>`,
+            ] };
+          }), 'لا توجد مواد')}
+        </section>`,
+      mount(root) {
+        $('#q', root).addEventListener('input', (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          $$('tbody tr', root).forEach((tr) => { tr.hidden = !tr.textContent.toLowerCase().includes(q); });
+        });
+        /* الإدخالات تنحفظ بالترتيب، والاعتماد ينتظرها كلها */
+        let saving = Promise.resolve();
+        const saveLine = async (input) => {
+          const { id } = input.dataset;
+          const actual = input.value === '' || Number(input.value) < 0 ? null : round3(input.value);
+          try {
+            await rpc('set_count_line', { p_count: draft.id, p_item: id, p_actual: actual });
+            let entry = null;
+            if (actual !== null) {
+              const [row] = unwrap(await sb.from('stock_count_lines').select('system_qty, actual_qty').eq('count_id', draft.id).eq('item_id', id));
+              entry = { system: Number(row.system_qty), actual: Number(row.actual_qty) };
+              draft.entries[id] = entry;
+            } else {
+              delete draft.entries[id];
+              input.value = '';
+            }
+            const tr = input.closest('tr');
+            $('.sys', tr).textContent = entry ? entry.system : DB.item(id).qty;
+            $('.diff', tr).innerHTML = diffCell(entry);
+          } catch (err) {
+            input.value = draft.entries[id]?.actual ?? '';
+            toast(err.message, 'error');
+          }
+        };
+        $$('.actual', root).forEach((input) => input.addEventListener('change', () => { saving = saving.then(() => saveLine(input)); }));
+        $('#print', root).addEventListener('click', () => window.print());
+        $('#cancel', root).addEventListener('click', async () => {
+          if (!confirm('إلغاء الجرد الحالي؟ ستضيع الكميات المدخلة.')) return;
+          try {
+            await saving;
+            await save(() => rpc('cancel_count', { p_count: draft.id }));
+          } catch (err) { toast(err.message, 'error'); }
+          render();
+        });
+        $('#approve', root).addEventListener('click', async (e) => {
+          const button = e.currentTarget;
+          await saving;
+          const counted = Object.keys(draft.entries).length;
+          if (!counted) return toast('أدخل كمية مادة واحدة على الأقل', 'error');
+          if (!confirm(`اعتماد الجرد وتعديل أرصدة ${counted} مادة حسب الكمية الفعلية؟`)) return;
+          button.disabled = true;
+          try {
+            await save(() => rpc('approve_count', { p_count: draft.id }));
+            celebrate('تم اعتماد الجرد وتحديث الأرصدة');
+          } catch (err) { toast(err.message, 'error'); }
+          render();
+        });
+      },
+    };
+  }
+
+  function countView(user, id) {
+    const c = DB.data.counts.find((x) => x.id === id && x.status === 'approved');
+    if (!c) return null;
+    return {
+      html: `
+        ${pageHeader('clipboard', `جرد ${c.no}`, `المستودع / الجرد — اعتمده ${esc(DB.userName(c.by))} ${fmtDate(c.approvedAt)}`,
+          `<button class="btn no-print" id="print">${icon('printer')} طباعة</button>`)}
+        <section class="card">${table(['المادة', 'رصيد النظام', 'الفعلي', 'الفرق'], c.lines.map((l) => ({
+          cells: [esc(DB.item(l.itemId)?.name || 'مادة محذوفة'), l.system, l.actual, signed(l.diff)],
+        })))}</section>`,
+      mount(root) { $('#print', root).addEventListener('click', () => window.print()); },
+    };
+  }
+
+  /* ---------- حركة المخزون ---------- */
+  function moves() {
+    return {
+      html: `
+        ${pageHeader('history', 'حركة المخزون', 'المستودع / الحركة')}
+        <section class="card">
+          <div class="filters">
+            <select id="item"><option value="">كل المواد</option>${DB.data.items.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select>
+            <select id="type"><option value="">كل الأنواع</option>${options(MOVE_TYPES)}</select>
+          </div>
+          <div id="results"></div>
+        </section>`,
+      mount(root) {
+        const draw = () => {
+          const item = $('#item', root).value;
+          const type = $('#type', root).value;
+          $('#results', root).innerHTML = movesTable(DB.data.movements.filter((m) => (!item || m.itemId === item) && (!type || m.type === type)));
+        };
+        $$('select', root).forEach((s) => s.addEventListener('change', draw));
+        draw();
+      },
+    };
+  }
+
+  return {
+    key: 'store',
+    title: 'مستودع الصيانة',
+    icon: 'warehouse',
+    color: '#489e9e',
+    roles: ['admin', 'manager', 'supervisor', 'storekeeper'],
+    menu() {
+      return [
+        { page: '', label: 'الرئيسية', icon: 'home' },
+        { page: 'items', label: 'المواد', icon: 'box', badge: DB.data.items.filter(isLow).length },
+        { page: 'in', label: 'التوريد', icon: 'stockIn', also: ['new-in'] },
+        { page: 'out', label: 'الصرف', icon: 'stockOut', also: ['new-out'] },
+        { page: 'count', label: 'الجرد', icon: 'clipboard', also: ['count-view'] },
+        { page: 'moves', label: 'حركة المخزون', icon: 'history' },
+      ];
+    },
+    pages: {
+      '': home,
+      items,
+      item: itemPage,
+      in: () => voucherList('in'),
+      out: () => voucherList('out'),
+      'new-in': (user) => voucherForm(user, 'in'),
+      'new-out': (user, ticketId) => voucherForm(user, 'out', ticketId),
+      voucher: voucherPage,
+      count: countPage,
+      'count-view': countView,
+      moves,
+    },
+  };
+})();

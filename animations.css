@@ -1,0 +1,147 @@
+/* كل حركات النظام. الأصناف enter و enter-shell تُضاف مؤقتاً عند الانتقال بين الصفحات فقط،
+   حتى لا تتكرر الحركة مع كل تحديث للبيانات أو أثناء البحث */
+
+:root { --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.45, .64, 1); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.85); } }
+@keyframes slide-side { from { opacity: 0; transform: translateX(28px); } }
+@keyframes drift { to { transform: translate(18px, 22px); } }
+@keyframes turn { from { transform: rotate(-120deg) scale(.4); opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(204 75 75 / .55); } 70%, 100% { box-shadow: 0 0 0 7px rgb(204 75 75 / 0); } }
+@keyframes ring { 0%, 30%, 100% { transform: rotate(0); } 5%, 15% { transform: rotate(16deg); } 10%, 20% { transform: rotate(-16deg); } 25% { transform: rotate(6deg); } }
+
+/* ---------- الدخول وشاشة التطبيقات ---------- */
+.network g { animation: drift 11s ease-in-out infinite alternate; }
+.network g + g { animation-duration: 15s; animation-direction: alternate-reverse; }
+
+.login.enter .login-card { animation: rise .6s var(--ease) backwards; }
+.login.enter .logo { animation: pop .5s .15s var(--spring) backwards; }
+.login.enter .logo .icon { animation: turn .8s .25s var(--spring) backwards; }
+details[open] .demo { animation: rise .3s var(--ease); }
+
+.launcher.enter > header { animation: fade .5s backwards; }
+.launcher.enter h1 { animation: slide-side .5s var(--ease) backwards; }
+.launcher.enter .app-card { animation: rise .55s .1s var(--spring) backwards; }
+.launcher.enter .app-card:nth-child(2) { animation-delay: .22s; }
+.app-card { transition: transform .25s var(--spring), box-shadow .25s; }
+.app-icon { transition: transform .3s var(--spring); }
+.app-card:hover .app-icon { transform: scale(1.1) rotate(-6deg); }
+
+/* ---------- الصفحات الداخلية ---------- */
+.content.enter > * { animation: rise .45s var(--ease) backwards; }
+.content.enter > :nth-child(2) { animation-delay: .06s; }
+.content.enter > :nth-child(3) { animation-delay: .12s; }
+.content.enter > :nth-child(4) { animation-delay: .18s; }
+.content.enter > :nth-child(n+5) { animation-delay: .24s; }
+.content.enter > .stats, .content.enter > .tiles { animation: none; }
+
+.content.enter .stat, .content.enter .tile { animation: pop .45s var(--spring) backwards; }
+.content.enter .stat:nth-child(2), .content.enter .tile:nth-child(2) { animation-delay: .07s; }
+.content.enter .stat:nth-child(3), .content.enter .tile:nth-child(3) { animation-delay: .14s; }
+.content.enter .stat:nth-child(4), .content.enter .tile:nth-child(4) { animation-delay: .21s; }
+.content.enter .tile:nth-child(n+5) { animation-delay: .28s; }
+
+.content.enter tbody tr { animation: fade .4s .42s backwards; }
+.content.enter tbody tr:nth-child(1) { animation-delay: .15s; }
+.content.enter tbody tr:nth-child(2) { animation-delay: .19s; }
+.content.enter tbody tr:nth-child(3) { animation-delay: .23s; }
+.content.enter tbody tr:nth-child(4) { animation-delay: .27s; }
+.content.enter tbody tr:nth-child(5) { animation-delay: .31s; }
+.content.enter tbody tr:nth-child(6) { animation-delay: .35s; }
+
+.content.enter .timeline li { animation: slide-side .45s .3s var(--ease) backwards; }
+.content.enter .timeline li:nth-child(2) { animation-delay: .38s; }
+.content.enter .timeline li:nth-child(3) { animation-delay: .46s; }
+.content.enter .timeline li:nth-child(n+4) { animation-delay: .54s; }
+
+.line { animation: rise .3s var(--ease); }
+.content.enter .tech-card { animation: pop .45s .15s var(--spring) backwards; }
+.content.enter .tech-card:nth-child(even) { animation-delay: .22s; }
+.tech-card { transition: transform .22s var(--spring), box-shadow .22s; }
+.tech-card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgb(30 40 60 / .09); }
+
+.enter .bar { transform-origin: bottom; animation: grow-up .7s .25s var(--ease) backwards; }
+.enter .hbar { transform-origin: right; animation: grow-side .7s .3s var(--ease) backwards; }
+@keyframes grow-up { from { transform: scaleY(0); } }
+@keyframes grow-side { from { transform: scaleX(0); } }
+.launcher.enter .app-card:nth-child(3) { animation-delay: .34s; }
+
+/* القائمة الجانبية تتحرك عند دخول التطبيق فقط (في الجوال لها حركة الفتح الخاصة بها) */
+@media (min-width: 801px) {
+  .enter-shell .sidebar { animation: slide-side .4s var(--ease) backwards; }
+  .enter-shell .sidebar nav a { animation: slide-side .4s .08s var(--ease) backwards; }
+  .enter-shell .sidebar nav a:nth-of-type(2) { animation-delay: .12s; }
+  .enter-shell .sidebar nav a:nth-of-type(3) { animation-delay: .16s; }
+  .enter-shell .sidebar nav a:nth-of-type(4) { animation-delay: .2s; }
+  .enter-shell .sidebar nav a:nth-of-type(n+5) { animation-delay: .24s; }
+}
+.enter-shell .sidebar i { animation: pop .4s .35s var(--spring) backwards; }
+
+/* ---------- التفاعل ---------- */
+.btn { transition: transform .12s, filter .15s, box-shadow .2s, background-color .2s; }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(30 40 60 / .12); }
+.btn:active, .icon-btn:active, .demo button:active { transform: scale(.95); }
+.icon-btn, .demo button, .chip, .dropzone { transition: transform .15s, background-color .2s, border-color .2s, color .2s; }
+.chip:hover { transform: translateY(-2px); }
+input, select, textarea { transition: border-color .2s, box-shadow .2s; }
+input:focus, select:focus, textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgb(76 191 169 / .18); }
+.segmented span { transition: background-color .25s, color .25s; }
+
+.sidebar nav a { transition: background-color .2s, color .2s, padding .2s var(--ease); }
+.sidebar nav a:hover:not(.active) { padding-inline-start: 24px; }
+.sidebar nav a .icon { transition: transform .25s var(--spring); }
+.sidebar nav a:hover .icon { transform: scale(1.2); }
+
+.stat, .tile { transition: transform .22s var(--spring), box-shadow .22s, border-color .2s; }
+.stat:hover, .tile:hover { transform: translateY(-4px); box-shadow: 0 10px 22px rgb(30 40 60 / .1); }
+.tile .icon, .stat .icon { transition: transform .3s var(--spring), color .2s; }
+.tile:hover .icon, .stat:hover .icon { transform: scale(1.18) rotate(-6deg); }
+tbody tr.link { transition: background-color .2s; }
+
+/* ---------- تنبيهات حية ---------- */
+.p-urgent { animation: pulse 1.8s infinite; }
+.notice .icon { transform-origin: 50% 10%; animation: ring 3s infinite; }
+
+/* ---------- الصور ---------- */
+.thumb img { transition: opacity .35s, transform .3s var(--ease); }
+.thumb img:not([src]) { opacity: 0; }
+.thumb:has(img:not([src])) { background: linear-gradient(100deg, #ececf0 30%, #f9f9fb 50%, #ececf0 70%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+.thumb:hover img { transform: scale(1.1); }
+.dropzone + .thumbs .thumb:last-child { animation: pop .35s var(--spring); }
+.dropzone.busy .icon { display: none; }
+.dropzone.busy::before { content: ''; width: 20px; height: 20px; border: 3px solid var(--line); border-top-color: var(--teal); border-radius: 50%; animation: spin .7s linear infinite; }
+#lightbox:not([hidden]) { animation: fade .2s; }
+#lightbox:not([hidden]) img { animation: pop .3s var(--ease); }
+
+/* ---------- النوافذ والتنبيهات المنبثقة ---------- */
+.overlay { animation: fade .2s; }
+.modal { animation: rise .35s var(--spring); }
+.overlay.closing { pointer-events: none; opacity: 0; transition: opacity .18s; }
+.overlay.closing .modal { transform: translateY(14px) scale(.97); transition: transform .18s; }
+.toast { animation: toast-in .4s var(--spring); }
+.toast.out { opacity: 0; transform: translateX(-40px); transition: opacity .25s, transform .25s; }
+@keyframes toast-in { from { opacity: 0; transform: translateX(-60px); } }
+
+/* علامة النجاح المتحركة */
+.celebrate { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; pointer-events: none; animation: celebrate 1.6s forwards; }
+.celebrate > div { background: #fff; border-radius: 18px; padding: 24px 34px; text-align: center; font-weight: 700; box-shadow: 0 18px 50px rgb(20 30 50 / .25); animation: pop .45s var(--spring); max-width: calc(100vw - 40px); }
+.celebrate svg { width: 76px; height: 76px; fill: none; stroke: var(--green); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.celebrate circle { stroke-dasharray: 145; animation: draw-circle .55s var(--ease) backwards; }
+.celebrate path { stroke-dasharray: 34; animation: draw-check .35s .45s var(--ease) backwards; }
+@keyframes celebrate { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes draw-circle { from { stroke-dashoffset: 145; } }
+@keyframes draw-check { from { stroke-dashoffset: 34; } }
+
+/* ---------- احترام إعداد "تقليل الحركة" في الجهاز ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .celebrate, .celebrate * { animation: none !important; }
+}
+@media print {
+  * { animation: none !important; transition: none !important; }
+  .celebrate { display: none; }
+}
