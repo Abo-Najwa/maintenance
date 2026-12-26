@@ -25,28 +25,28 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 /* ---------- الأخطاء ---------- */
 function apiError(error) {
   const message = error?.message || String(error);
-  const notReady = 'قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 05 بالترتيب)';
+  const notReady = tr('قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 05 بالترتيب)');
   const known = {
     PGRST202: notReady,
     PGRST205: notReady,
-    PGRST301: 'انتهت الجلسة، سجّل دخولك من جديد',
-    23503: 'ما ينحذف لأنه مرتبط بسجلات أخرى',
-    23505: 'هذه القيمة مستخدمة من قبل',
-    23514: 'قيمة غير مسموحة',
-    42501: 'ما عندك صلاحية لهذه العملية',
+    PGRST301: tr('انتهت الجلسة، سجّل دخولك من جديد'),
+    23503: tr('ما ينحذف لأنه مرتبط بسجلات أخرى'),
+    23505: tr('هذه القيمة مستخدمة من قبل'),
+    23514: tr('قيمة غير مسموحة'),
+    42501: tr('ما عندك صلاحية لهذه العملية'),
   };
-  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(message)) return new Error('تعذر الاتصال بالسيرفر، تأكد من الإنترنت');
-  return new Error(known[error?.code] || message);
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(message)) return new Error(tr('تعذر الاتصال بالسيرفر، تأكد من الإنترنت'));
+  return new Error(known[error?.code] || trServer(message));
 }
 const unwrap = ({ data, error }) => { if (error) throw apiError(error); return data; };
 const rpc = async (name, args) => unwrap(await sb.rpc(name, args));
 
 /* لو الصلاحيات منعت التعديل ما يرجع خطأ، فنتأكد إن فيه سطر تعدل فعلاً */
 async function updateRow(table, id, values) {
-  if (!unwrap(await sb.from(table).update(values).eq('id', id).select('id')).length) throw new Error('ما عندك صلاحية أو السجل لم يعد موجوداً');
+  if (!unwrap(await sb.from(table).update(values).eq('id', id).select('id')).length) throw new Error(tr('ما عندك صلاحية أو السجل لم يعد موجوداً'));
 }
 async function deleteRow(table, id) {
-  if (!unwrap(await sb.from(table).delete().eq('id', id).select('id')).length) throw new Error('ما عندك صلاحية أو السجل لم يعد موجوداً');
+  if (!unwrap(await sb.from(table).delete().eq('id', id).select('id')).length) throw new Error(tr('ما عندك صلاحية أو السجل لم يعد موجوداً'));
 }
 
 /* دوال السيرفر: إنشاء الحسابات والإشعارات */
@@ -54,8 +54,8 @@ async function invoke(name, body) {
   const { data, error } = await sb.functions.invoke(name, { body });
   if (!error) return data;
   const reply = await error.context?.json?.().catch(() => null);
-  if (reply?.error) throw new Error(reply.error);
-  if (error.name === 'FunctionsFetchError' || error.context?.status === 404) throw new Error(`دالة ${name} غير منشورة في Supabase (الخطوات داخل ملفها)`);
+  if (reply?.error) throw new Error(trServer(reply.error));
+  if (error.name === 'FunctionsFetchError' || error.context?.status === 404) throw new Error(tr('دالة {name} غير منشورة في Supabase (الخطوات داخل ملفها)', { name }));
   throw apiError(error);
 }
 const manageUser = (body) => invoke('manage-user', body);
@@ -118,10 +118,10 @@ async function fetchData() {
       description: t.description, status: t.status, dept: t.dept, createdBy: t.created_by, createdAt: time(t.created_at),
       assignedTo: t.assigned_to || '', assignedAt: time(t.assigned_at), closedAt: time(t.closed_at), resolution: t.resolution || '',
       photos: paths(t.id, 'report'), closePhotos: paths(t.id, 'close'),
-      history: (historyOf.get(t.id) || []).map((h) => ({ at: time(h.created_at), by: h.user_id, text: h.action })),
+      history: (historyOf.get(t.id) || []).map((h) => ({ at: time(h.created_at), by: h.user_id, text: trServer(h.action) })),
     })),
     items: items.map((i) => ({
-      id: i.id, code: i.code, name: i.name, category: i.category, unit: i.unit, qty: Number(i.qty), min: Number(i.min_qty),
+      id: i.id, code: i.code, name: i.name, category: i.category, unit: tr(i.unit), rawUnit: i.unit, qty: Number(i.qty), min: Number(i.min_qty),
     })),
     vouchers: vouchers.map((v) => ({
       id: v.id, no: v.no, type: v.type, date: v.voucher_date, party: v.type === 'out' ? v.recipient_id : v.supplier,
@@ -129,7 +129,7 @@ async function fetchData() {
       lines: (linesOf.get(v.id) || []).map((l) => ({ itemId: l.item_id, qty: Number(l.qty) })),
     })),
     movements: movements.map((m) => ({
-      id: m.id, at: time(m.created_at), itemId: m.item_id, type: m.type, qty: Number(m.qty), balance: Number(m.balance), ref: m.ref, by: m.user_id,
+      id: m.id, at: time(m.created_at), itemId: m.item_id, type: m.type, qty: Number(m.qty), balance: Number(m.balance), ref: trServer(m.ref), by: m.user_id,
     })),
     counts: counts.map((c) => {
       const rows = (countLinesOf.get(c.id) || []).map((l) => ({
@@ -182,7 +182,7 @@ async function save(action) {
   try { result = await action(); }
   catch (err) { DB.load().catch(() => {}); throw err; }
   try { await DB.load(); }
-  catch { toast('تم الحفظ، لكن تعذر تحديث الشاشة. حدّث الصفحة', 'error'); }
+  catch { toast(tr('تم الحفظ، لكن تعذر تحديث الشاشة. حدّث الصفحة'), 'error'); }
   return result;
 }
 
@@ -197,8 +197,8 @@ async function signIn(username, password) {
   const email = name.includes('@') ? name : `${name}@${STAFF_DOMAIN}`;
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {
-    if (error.code === 'invalid_credentials') throw new Error('بيانات الدخول غير صحيحة');
-    if (error.code === 'email_not_confirmed') throw new Error('الحساب غير مؤكد. فعّل Auto Confirm عند إضافته');
+    if (error.code === 'invalid_credentials') throw new Error(tr('بيانات الدخول غير صحيحة'));
+    if (error.code === 'email_not_confirmed') throw new Error(tr('الحساب غير مؤكد. فعّل Auto Confirm عند إضافته'));
     throw apiError(error);
   }
   DB.reset();
@@ -208,7 +208,7 @@ async function signIn(username, password) {
   const user = currentUser();
   if (!user) {
     await signOut();
-    throw new Error('حسابك غير مفعّل، اطلب من المدير يفعّله');
+    throw new Error(tr('حسابك غير مفعّل، اطلب من المدير يفعّله'));
   }
   return user;
 }
@@ -269,6 +269,6 @@ async function loadPhotos(root) {
   images.forEach((img) => {
     const url = urls.get(img.dataset.photo);
     if (url) img.src = url;
-    else img.alt = 'تعذر تحميل الصورة';
+    else img.alt = tr('تعذر تحميل الصورة');
   });
 }

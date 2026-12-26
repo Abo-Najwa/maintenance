@@ -2,7 +2,7 @@
 /* لوحة مدير الصيانة: وش انعمل خلال الفترة المختارة */
 
 const Dashboard = (() => {
-  const PERIODS = { today: 'اليوم', week: 'آخر 7 أيام', days30: 'آخر 30 يوم', month: 'هذا الشهر', custom: 'فترة محددة' };
+  const PERIODS = { today: tr('اليوم'), week: tr('آخر 7 أيام'), days30: tr('آخر 30 يوم'), month: tr('هذا الشهر'), custom: tr('فترة محددة') };
   let period = 'week';
   let custom = { from: '', to: '' };
   let preview = false;
@@ -38,7 +38,7 @@ const Dashboard = (() => {
       const key = size === 'day' ? day : size === 'week' ? Math.floor(i / 7) : day.slice(0, 7);
       if (!map.has(key)) {
         const label = size === 'month' ? `${Number(day.slice(5, 7))}/${day.slice(0, 4)}` : shortDay(day);
-        const title = size === 'week' ? `أسبوع من ${label}` : size === 'month' ? `شهر ${label}` : label;
+        const title = size === 'week' ? tr('أسبوع من {date}', { date: label }) : size === 'month' ? `${tr('شهر')} ${label}` : label;
         map.set(key, { label, title, days: new Set() });
       }
       map.get(key).days.add(day);
@@ -48,22 +48,22 @@ const Dashboard = (() => {
 
   function duration(ms) {
     const minutes = Math.round(ms / 60000);
-    if (minutes < 60) return `${minutes} دقيقة`;
+    if (minutes < 60) return tr('{n} دقيقة', { n: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} س ${minutes % 60} د`;
-    return `${Math.floor(hours / 24)} يوم ${hours % 24} س`;
+    if (hours < 24) return tr('{h} س {m} د', { h: hours, m: minutes % 60 });
+    return tr('{d} يوم {h} س', { d: Math.floor(hours / 24), h: hours % 24 });
   }
 
   /* ---------- بيانات تجريبية للمعاينة فقط (لا تُحفظ) ---------- */
   function sampleData() {
     const kinds = [
-      ['electric', 'فني الكهرباء', 'لمبة LED 9 واط', 'تم تغيير اللمبة وفحص المفتاح'],
-      ['plumbing', 'فني السباكة', 'خلاط مغسلة', 'تم تغيير الخلاط وإيقاف التسريب'],
-      ['ac', 'فني التكييف', 'فلتر مكيف', 'تم تنظيف المكيف وتغيير الفلتر'],
-      ['carpentry', 'فني النجارة', 'مفصلة باب', 'تم تغيير المفصلة وضبط الباب'],
+      ['electric', tr('فني الكهرباء'), tr('لمبة LED 9 واط'), tr('تم تغيير اللمبة وفحص المفتاح')],
+      ['plumbing', tr('فني السباكة'), tr('خلاط مغسلة'), tr('تم تغيير الخلاط وإيقاف التسريب')],
+      ['ac', tr('فني التكييف'), tr('فلتر مكيف'), tr('تم تنظيف المكيف وتغيير الفلتر')],
+      ['carpentry', tr('فني النجارة'), tr('مفصلة باب'), tr('تم تغيير المفصلة وضبط الباب')],
     ];
     const users = kinds.map(([specialty, name], i) => ({ id: `s${i}`, name, specialty, role: 'technician', active: true }));
-    const items = kinds.map(([, , name], i) => ({ id: `si${i}`, name, unit: 'حبة' }));
+    const items = kinds.map(([, , name], i) => ({ id: `si${i}`, name, unit: tr('حبة') }));
     const rooms = ['205', '112', '310', '408', '117', '502', '214', '205', '320'];
     const tickets = [];
     const vouchers = [];
@@ -97,13 +97,13 @@ const Dashboard = (() => {
     const every = Math.ceil(columns.length / 10);
     const bar = (value, cls) => `<span class="bar ${cls}" style="height:${(value / top) * 100}%"></span>`;
     return `
-      <div class="legend"><span><i class="key done"></i>منجزة</span><span><i class="key new"></i>واردة</span></div>
+      <div class="legend"><span><i class="key done"></i>${tr('منجزة')}</span><span><i class="key new"></i>${tr('واردة')}</span></div>
       <div class="chart">
         <div class="y-axis">${ticks.map((v) => `<span style="bottom:${(v / top) * 100}%">${v}</span>`).join('')}</div>
         <div class="plot">
           ${ticks.map((v) => `<hr style="bottom:${(v / top) * 100}%">`).join('')}
           <div class="cols">${columns.map((c, i) => `
-            <div class="col" tabindex="0" data-tip="${esc(c.title)} — منجزة: ${c.done} · واردة: ${c.created}" aria-label="${esc(c.title)}: منجزة ${c.done}، واردة ${c.created}">
+            <div class="col" tabindex="0" data-tip="${esc(tr('{title} — منجزة: {done} · واردة: {created}', c))}" aria-label="${esc(tr('{title} — منجزة: {done} · واردة: {created}', c))}">
               ${bar(c.done, 'done')}${bar(c.created, 'new')}
               ${i % every === 0 ? `<small>${c.label}</small>` : ''}
             </div>`).join('')}
@@ -111,8 +111,8 @@ const Dashboard = (() => {
         </div>
         <div class="tip" role="status" hidden></div>
       </div>
-      <details class="as-table"><summary>عرض الأرقام كجدول</summary>
-        ${table(['الفترة', 'منجزة', 'واردة'], columns.map((c) => ({ cells: [esc(c.title), c.done, c.created] })))}
+      <details class="as-table"><summary>${tr('عرض الأرقام كجدول')}</summary>
+        ${table([tr('الفترة'), tr('منجزة'), tr('واردة')], columns.map((c) => ({ cells: [esc(c.title), c.done, c.created] })))}
       </details>`;
   }
 
@@ -121,7 +121,7 @@ const Dashboard = (() => {
       .map(([key, label]) => ({ label, n: done.filter((t) => t.category === key).length }))
       .filter((c) => c.n)
       .sort((a, b) => b.n - a.n);
-    if (!counts.length) return '<div class="empty">لا توجد أعمال منجزة في هذه الفترة</div>';
+    if (!counts.length) return `<div class="empty">${tr('لا توجد أعمال منجزة في هذه الفترة')}</div>`;
     return counts.map((c) => `
       <div class="hrow">
         <span class="name">${c.label}</span>
@@ -143,7 +143,7 @@ const Dashboard = (() => {
     const late = open.filter((t) => Date.now() - t.createdAt > 86400000);
     const average = (list) => (list.length ? duration(list.reduce((sum, t) => sum + t.closedAt - t.createdAt, 0) / list.length) : '—');
     const userName = (id) => src.users.find((u) => u.id === id)?.name || '—';
-    const place = (t) => esc(t.place === 'room' ? `غرفة ${t.room}` : t.room);
+    const place = (t) => esc(t.place === 'room' ? `${tr('غرفة')} ${t.room}` : t.room);
     const link = (href) => (sample ? '#/dashboard' : href);
 
     const cols = buckets(r).map((b) => ({
@@ -183,55 +183,55 @@ const Dashboard = (() => {
       .forEach((v) => v.lines.forEach((l) => used.set(l.itemId, round3((used.get(l.itemId) || 0) + l.qty))));
 
     const notice = sample
-      ? '<div class="banner"><span>هذي <b>أرقام تجريبية</b> للمعاينة فقط، وما تنحفظ في النظام.</span> <button type="button" class="btn small" data-preview="off">رجوع للبيانات الحقيقية</button></div>'
+      ? `<div class="banner"><span>${tr('هذي أرقام تجريبية للمعاينة فقط، وما تنحفظ في النظام.')}</span> <button type="button" class="btn small" data-preview="off">${tr('رجوع للبيانات الحقيقية')}</button></div>`
       : !hasReal
-        ? '<div class="banner no-print"><span>ما فيه بلاغات مقفلة إلى الآن.</span> <button type="button" class="btn small" data-preview="on">شوف شكل اللوحة ببيانات تجريبية</button></div>'
+        ? `<div class="banner no-print"><span>${tr('ما فيه بلاغات مقفلة إلى الآن.')}</span> <button type="button" class="btn small" data-preview="on">${tr('شوف شكل اللوحة ببيانات تجريبية')}</button></div>`
         : '';
 
     return `
       ${notice}
-      <p class="period">الفترة: <span class="ltr">${esc(r.from)}</span> إلى <span class="ltr">${esc(r.to)}</span> · ${esc(hotel || 'كل الفنادق')}</p>
+      <p class="period">${tr('الفترة: {from} إلى {to}', { from: `<span class="ltr">${esc(r.from)}</span>`, to: `<span class="ltr">${esc(r.to)}</span>` })} · ${esc(hotel ? tr(hotel) : tr('كل الفنادق'))}</p>
       <div class="stats">
-        ${stat(link('#/tickets/list/closed'), 'بلاغات أنجزناها', done.length, 'green', 'check')}
-        ${stat(link('#/tickets/list'), 'بلاغات وردت', created.length, 'blue', 'bell')}
-        ${stat(link('#/tickets/list'), `مفتوحة الآن${late.length ? ` (${late.length} أكثر من يوم)` : ''}`, open.length, late.length ? 'red' : 'amber', 'alert')}
-        ${stat(link('#/tickets/list/closed'), 'متوسط وقت الإنجاز', average(done), 'blue', 'clock')}
+        ${stat(link('#/tickets/list/closed'), tr('بلاغات أنجزناها'), done.length, 'green', 'check')}
+        ${stat(link('#/tickets/list'), tr('بلاغات وردت'), created.length, 'blue', 'bell')}
+        ${stat(link('#/tickets/list'), `${tr('مفتوحة الآن')}${late.length ? ` (${late.length} ${tr('أكثر من يوم)')}` : ''}`, open.length, late.length ? 'red' : 'amber', 'alert')}
+        ${stat(link('#/tickets/list/closed'), tr('متوسط وقت الإنجاز'), average(done), 'blue', 'clock')}
       </div>
 
-      ${r.from !== r.to ? `<section class="card"><h2>البلاغات المنجزة والواردة</h2>${trendChart(cols)}</section>` : ''}
+      ${r.from !== r.to ? `<section class="card"><h2>${tr('البلاغات المنجزة والواردة')}</h2>${trendChart(cols)}</section>` : ''}
 
-      ${hotel ? '' : `<section class="card" id="by-hotel"><h2>حسب الفندق</h2>${table(['الفندق', 'وردت', 'أنجزنا', 'مفتوحة الآن'], byHotel.map((h) => ({
-        cells: [esc(h.name), h.created, h.done, h.open],
+      ${hotel ? '' : `<section class="card" id="by-hotel"><h2>${tr('حسب الفندق')}</h2>${table([tr('الفندق'), tr('وردت'), tr('أنجزنا'), tr('مفتوحة الآن')], byHotel.map((h) => ({
+        cells: [esc(tr(h.name)), h.created, h.done, h.open],
       })))}</section>`}
 
       <div class="grid2">
-        <section class="card"><h2>المنجز حسب التخصص</h2>${categoryBars(done)}</section>
-        <section class="card"><h2>مواقع تكررت أعطالها</h2>${table(['الفندق', 'الموقع', 'عدد البلاغات', 'التخصص'], repeated.map((p) => ({
-          cells: [esc(p.t.hotel || '—'), place(p.t), p.n, [...p.cats].join('، ')],
-        })), 'ما فيه موقع تكرر في هذه الفترة')}</section>
+        <section class="card"><h2>${tr('المنجز حسب التخصص')}</h2>${categoryBars(done)}</section>
+        <section class="card"><h2>${tr('مواقع تكررت أعطالها')}</h2>${table([tr('الفندق'), tr('الموقع'), tr('عدد البلاغات'), tr('التخصص')], repeated.map((p) => ({
+          cells: [esc(p.t.hotel ? tr(p.t.hotel) : '—'), place(p.t), p.n, [...p.cats].join(tr('، '))],
+        })), tr('ما فيه موقع تكرر في هذه الفترة'))}</section>
       </div>
 
-      <section class="card"><h2>أداء الفنيين</h2>${table(['الفني', 'التخصص', 'أنجز', 'عنده مفتوح الآن', 'متوسط الإنجاز'], techs.map((x) => ({
+      <section class="card"><h2>${tr('أداء الفنيين')}</h2>${table([tr('الفني'), tr('التخصص'), tr('أنجز'), tr('عنده مفتوح الآن'), tr('متوسط الإنجاز')], techs.map((x) => ({
         cells: [esc(x.u.name), CATEGORIES[x.u.specialty] || '—',
           `<span class="meter"><span class="track"><span class="hbar" style="--w:${x.done.length / topDone}"></span><b>${x.done.length}</b></span></span>`,
           x.open, average(x.done)],
-      })), 'لا يوجد فنيين')}</section>
+      })), tr('لا يوجد فنيين'))}</section>
 
-      <section class="card"><h2>سجل الأعمال المنجزة (${done.length})</h2>${table(
-        ['رقم البلاغ', 'الفندق', 'الموقع', 'التخصص', 'الفني', 'وش انعمل', 'المدة', 'وقت الإقفال', 'صور الإقفال'],
+      <section class="card"><h2>${tr('سجل الأعمال المنجزة')} (${done.length})</h2>${table(
+        [tr('رقم البلاغ'), tr('الفندق'), tr('الموقع'), tr('التخصص'), tr('الفني'), tr('وش انعمل'), tr('المدة'), tr('وقت الإقفال'), tr('صور الإقفال')],
         done.map((t) => ({
           href: sample ? '' : `#/tickets/view/${t.id}`,
-          cells: [`<b>#${t.no}</b>`, esc(t.hotel || '—'), place(t), CATEGORIES[t.category], esc(userName(t.assignedTo)),
+          cells: [`<b>#${t.no}</b>`, esc(t.hotel ? tr(t.hotel) : '—'), place(t), CATEGORIES[t.category], esc(userName(t.assignedTo)),
             `<span class="wide">${esc(t.resolution)}</span>`, duration(t.closedAt - t.createdAt), fmtDate(t.closedAt),
             t.closePhotos.length ? `<div class="mini">${photoGrid(t.closePhotos.slice(0, 3))}</div>` : '—'],
         })),
-        'لا توجد أعمال منجزة في هذه الفترة',
+        tr('لا توجد أعمال منجزة في هذه الفترة'),
       )}</section>
 
-      <section class="card"><h2>المواد المصروفة${hotel ? ' على بلاغات الفندق' : ''}</h2>${table(['المادة', 'الكمية'], [...used].sort((a, b) => b[1] - a[1]).map(([id, qty]) => {
+      <section class="card"><h2>${hotel ? tr('المواد المصروفة على بلاغات الفندق') : tr('المواد المصروفة')}</h2>${table([tr('المادة'), tr('الكمية')], [...used].sort((a, b) => b[1] - a[1]).map(([id, qty]) => {
         const item = src.items.find((i) => i.id === id);
-        return { cells: [esc(item?.name || 'مادة محذوفة'), `${qty} ${esc(item?.unit || '')}`] };
-      }), 'ما تم صرف مواد في هذه الفترة')}</section>`;
+        return { cells: [esc(item?.name || tr('مادة محذوفة')), `${qty} ${esc(item?.unit || '')}`] };
+      }), tr('ما تم صرف مواد في هذه الفترة'))}</section>`;
   }
 
   /* تلميح يظهر فوق العمود عند المرور أو التركيز بلوحة المفاتيح */
@@ -256,14 +256,14 @@ const Dashboard = (() => {
   function home() {
     return {
       html: `
-        ${pageHeader('chart', 'لوحة مدير الصيانة', 'وش اشتغلنا', `<a class="btn no-print" href="#/tickets/techs">${icon('users')} الفنيين</a><button class="btn no-print" id="print">${icon('printer')} طباعة التقرير</button>`)}
+        ${pageHeader('chart', tr('لوحة مدير الصيانة'), tr('وش اشتغلنا'), `<a class="btn no-print" href="#/tickets/techs">${icon('users')} ${tr('الفنيين')}</a><button class="btn no-print" id="print">${icon('printer')} ${tr('طباعة التقرير')}</button>`)}
         <div class="filters periods no-print">
           ${Object.entries(PERIODS).map(([key, label]) => `<button type="button" class="chip${key === period ? ' active' : ''}" data-period="${key}" aria-pressed="${key === period}">${label}</button>`).join('')}
           <span class="custom"${period === 'custom' ? '' : ' hidden'}>
-            <label>من <input type="date" name="from" value="${esc(custom.from)}"></label>
-            <label>إلى <input type="date" name="to" value="${esc(custom.to)}"></label>
+            <label>${tr('من')} <input type="date" name="from" value="${esc(custom.from)}"></label>
+            <label>${tr('إلى')} <input type="date" name="to" value="${esc(custom.to)}"></label>
           </span>
-          <select id="dash-hotel" aria-label="الفندق"><option value="">كل الفنادق</option>${hotelOptions(hotel)}</select>
+          <select id="dash-hotel" aria-label="${tr('الفندق')}"><option value="">${tr('كل الفنادق')}</option>${hotelOptions(hotel)}</select>
         </div>
         <div id="dash-body"></div>`,
       mount(root) {
@@ -310,11 +310,11 @@ const Dashboard = (() => {
 
   return {
     key: 'dashboard',
-    title: 'لوحة المدير',
+    title: tr('لوحة المدير'),
     icon: 'chart',
     color: '#675bc8',
     roles: ['admin', 'manager', 'supervisor'],
-    menu: () => [{ page: '', label: 'لوحة المتابعة', icon: 'chart' }],
+    menu: () => [{ page: '', label: tr('لوحة المتابعة'), icon: 'chart' }],
     pages: { '': home },
   };
 })();

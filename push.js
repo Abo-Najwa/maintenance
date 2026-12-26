@@ -48,11 +48,11 @@ const Push = (() => {
     const box = (text, buttons = '', tone = '') => `<div class="push-box ${tone}">${icon('bell')}<p>${text}</p>${buttons}</div>`;
     const button = (action, label, cls = '') => `<button type="button" class="btn small ${cls}" data-push="${action}">${label}</button>`;
     switch (current.state) {
-      case 'install': return box('عشان توصلك الإشعارات على الآيفون: افتح الموقع في Safari، واضغط زر <b>المشاركة</b>، ثم <b>إضافة إلى الشاشة الرئيسية</b>، وافتحه من الأيقونة.');
-      case 'off': return box('فعّل الإشعارات على هذا الجهاز عشان يوصلك الجديد وأنت برّا النظام.', button('enable', 'فعّل الإشعارات', 'primary'));
-      case 'on': return box('الإشعارات مفعّلة على هذا الجهاز.', button('test', 'إشعار تجريبي') + button('disable', 'إيقاف'), 'on');
-      case 'denied': return box('الإشعارات مرفوضة. فعّلها من إعدادات الجوال، ثم الإشعارات، ثم اختر النظام.');
-      case 'error': return box(`الإشعارات غير جاهزة: ${esc(current.message)}`);
+      case 'install': return box(tr('عشان توصلك الإشعارات على الآيفون: افتح الموقع في Safari، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»، وافتحه من الأيقونة.'));
+      case 'off': return box(tr('فعّل الإشعارات على هذا الجهاز عشان يوصلك الجديد وأنت برّا النظام.'), button('enable', tr('فعّل الإشعارات'), 'primary'));
+      case 'on': return box(tr('الإشعارات مفعّلة على هذا الجهاز.'), button('test', tr('إشعار تجريبي')) + button('disable', tr('إيقاف')), 'on');
+      case 'denied': return box(tr('الإشعارات مرفوضة. فعّلها من إعدادات الجوال، ثم الإشعارات، ثم اختر النظام.'));
+      case 'error': return box(`${tr('الإشعارات غير جاهزة:')} ${esc(current.message)}`);
       default: return '';
     }
   }
@@ -76,7 +76,7 @@ const Push = (() => {
     const sub = current.sub || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
     const { endpoint, keys } = sub.toJSON();
     await rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
-    toast('تم تفعيل الإشعارات على هذا الجهاز');
+    toast(tr('تم تفعيل الإشعارات على هذا الجهاز'));
   }
 
   /* عند الإيقاف أو تسجيل الخروج. ما نلمس اشتراك مستخدم ثاني على نفس الجهاز */
@@ -89,8 +89,8 @@ const Push = (() => {
 
   async function test() {
     const result = await invoke('notify', { action: 'test' });
-    if (!result.sent) throw new Error(`تعذر الإرسال لهذا الجهاز${result.failed.length ? ` (رمز ${result.failed.join('، ')})` : ''}. أوقف الإشعارات وفعّلها من جديد`);
-    toast('انرسل الإشعار، المفروض يوصلك الآن');
+    if (!result.sent) throw new Error(tr('تعذر الإرسال لهذا الجهاز{code}. أوقف الإشعارات وفعّلها من جديد', { code: result.failed.length ? ` (${result.failed.join(', ')})` : '' }));
+    toast(tr('انرسل الإشعار، المفروض يوصلك الآن'));
   }
 
   document.addEventListener('click', async (e) => {
@@ -100,7 +100,7 @@ const Push = (() => {
     try {
       await ({ enable, disable, test })[button.dataset.push]();
     } catch (err) {
-      toast(err.name === 'NotAllowedError' ? 'ما سمحت بالإشعارات' : err.message, 'error');
+      toast(err.name === 'NotAllowedError' ? tr('ما سمحت بالإشعارات') : err.message, 'error');
     }
     button.disabled = false;
     refresh();

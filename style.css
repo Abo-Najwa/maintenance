@@ -201,7 +201,7 @@ input.actual { width: 110px; }
 .modal h3 { font-size: 17px; }
 .modal-body { padding: 18px; }
 .modal footer { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
-#toasts { position: fixed; bottom: 18px; left: 18px; z-index: 40; display: flex; flex-direction: column; gap: 8px; }
+#toasts { position: fixed; bottom: 18px; inset-inline-end: 18px; z-index: 40; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: var(--green); color: #fff; padding: 10px 18px; border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); max-width: min(360px, calc(100vw - 36px)); }
 .toast.error { background: var(--red); }
 
@@ -229,6 +229,13 @@ input.actual { width: 110px; }
 .push-box.on { background: #eefaf4; border-color: #bfdccd; }
 .push-box p { flex: 1; min-width: 200px; margin: 0; }
 .location { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- اللغات ---------- */
+select.lang { width: auto; min-width: 0; padding: 5px 10px; font-size: 14px; }
+.login-card select.lang { align-self: center; margin-bottom: 10px; }
+html:lang(ur) body { font-family: 'Noto Sans Arabic', 'Tajawal', 'Geeza Pro', Tahoma, sans-serif; }
+html:lang(hi) body { font-family: 'Noto Sans Devanagari', 'Tajawal', 'Kohinoor Devanagari', sans-serif; }
+[dir=ltr] .enter .hbar { transform-origin: left; }
 .location .ok { color: #1f7a4d; font-weight: 700; }
 .location .warn { color: #b45309; font-weight: 700; }
 .periods .chip.active { background: var(--nav); }
@@ -276,8 +283,9 @@ input.actual { width: 110px; }
 @media screen and (max-width: 800px) {
   .grid2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .col small { font-size: 10px; }
-  .sidebar { position: fixed; inset-block: 0; right: 0; height: auto; z-index: 15; transform: translateX(100%); visibility: hidden; transition: transform .2s, visibility .2s; }
-  .shell.open .sidebar { transform: none; visibility: visible; }
+  .sidebar { position: fixed; inset-block: 0; inset-inline-start: 0; height: auto; z-index: 15; transform: translateX(100%); visibility: hidden; transition: transform .2s, visibility .2s; }
+  [dir=ltr] .sidebar { transform: translateX(-100%); }
+  .shell.open .sidebar, [dir=ltr] .shell.open .sidebar { transform: none; visibility: visible; }
   .shell.open .backdrop { display: block; position: fixed; inset: 0; z-index: 14; background: rgb(0 0 0 / .4); }
   .menu-btn { display: inline-flex; }
   .content { padding: 12px; }

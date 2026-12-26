@@ -17,13 +17,14 @@ function renderLogin() {
     <main class="login">
       ${NETWORK_BG}
       <form class="login-card" id="login">
+        ${langSelect()}
         <div class="logo">${icon('wrench')}</div>
-        <h1>نظام صيانة الفندق</h1>
-        <p>سجّل دخولك للمتابعة</p>
-        <label class="field"><span>اسم المستخدم أو الإيميل</span><input name="username" required autocomplete="username" autocapitalize="off" dir="ltr"></label>
-        <label class="field"><span>كلمة المرور</span><input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
-        <label class="check"><input type="checkbox" name="keep"${Push.installed() || keeping() ? ' checked' : ''}> تذكرني على هذا الجهاز</label>
-        <button class="btn primary block" type="submit">دخول</button>
+        <h1>${tr('نظام صيانة الفندق')}</h1>
+        <p>${tr('سجّل دخولك للمتابعة')}</p>
+        <label class="field"><span>${tr('اسم المستخدم أو الإيميل')}</span><input name="username" required autocomplete="username" autocapitalize="off" dir="ltr"></label>
+        <label class="field"><span>${tr('كلمة المرور')}</span><input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
+        <label class="check"><input type="checkbox" name="keep"${Push.installed() || keeping() ? ' checked' : ''}> ${tr('تذكرني على هذا الجهاز')}</label>
+        <button class="btn primary block" type="submit">${tr('دخول')}</button>
       </form>
     </main>`;
   const form = $('#login');
@@ -31,7 +32,7 @@ function renderLogin() {
     e.preventDefault();
     const submit = $('[type=submit]', form);
     submit.disabled = true;
-    submit.textContent = 'جاري الدخول...';
+    submit.textContent = tr('جاري الدخول...');
     try {
       setKeeping(form.elements.keep.checked);
       const user = await signIn(form.elements.username.value, form.elements.password.value);
@@ -44,7 +45,7 @@ function renderLogin() {
       toast(err.message, 'error');
       shake(form);
       submit.disabled = false;
-      submit.textContent = 'دخول';
+      submit.textContent = tr('دخول');
     }
   });
 }
@@ -65,12 +66,13 @@ function renderLauncher(user) {
       <header>
         <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${ROLES[user.role]}</small></div></div>
         <div class="actions">
-          ${user.role === 'admin' ? `<a class="btn" href="#/settings">${icon('settings')} الإعدادات</a>` : ''}
-          <button class="btn" id="logout">${icon('logout')} خروج</button>
+          ${langSelect()}
+          ${user.role === 'admin' ? `<a class="btn" href="#/settings">${icon('settings')} ${tr('الإعدادات')}</a>` : ''}
+          <button class="btn" id="logout">${icon('logout')} ${tr('خروج')}</button>
         </div>
       </header>
       <section>
-        <h1>التطبيقات المتاحة لك</h1>
+        <h1>${tr('التطبيقات المتاحة لك')}</h1>
         <div class="apps">
           ${appsFor(user).map((a) => `
             <a class="app-card" href="#/${a.key}">
@@ -86,17 +88,17 @@ function renderLauncher(user) {
 
 /* ---------- الإعدادات (للمدير) ---------- */
 function userModal(target) {
-  openModal(target ? 'تعديل مستخدم' : 'إضافة مستخدم', `
-    <label class="field"><span>الاسم</span><input name="name" required maxlength="60" value="${esc(target?.name)}"></label>
+  openModal(target ? tr('تعديل مستخدم') : tr('إضافة مستخدم'), `
+    <label class="field"><span>${tr('الاسم')}</span><input name="name" required maxlength="60" value="${esc(target?.name)}"></label>
     <div class="row">
-      <label class="field"><span>اسم المستخدم</span><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" title="حروف إنجليزية وأرقام، 3 على الأقل" dir="ltr" autocomplete="off" value="${esc(target?.username)}"${target ? ' readonly' : ''}></label>
-      <label class="field"><span>${target ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور'}</span><input name="password"${target ? '' : ' required'} minlength="6" maxlength="40" dir="ltr" autocomplete="off"></label>
+      <label class="field"><span>${tr('اسم المستخدم')}</span><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" title="${tr('حروف إنجليزية وأرقام، 3 على الأقل')}" dir="ltr" autocomplete="off" value="${esc(target?.username)}"${target ? ' readonly' : ''}></label>
+      <label class="field"><span>${target ? tr('كلمة مرور جديدة (اختياري)') : tr('كلمة المرور')}</span><input name="password"${target ? '' : ' required'} minlength="6" maxlength="40" dir="ltr" autocomplete="off"></label>
     </div>
     <div class="row">
-      <label class="field"><span>الدور</span><select name="role">${options(ROLES, target?.role || 'technician')}</select></label>
-      <label class="field"><span>تخصص الفني</span><select name="specialty">${options(CATEGORIES, target?.specialty)}</select></label>
+      <label class="field"><span>${tr('الدور')}</span><select name="role">${options(ROLES, target?.role || 'technician')}</select></label>
+      <label class="field"><span>${tr('تخصص الفني')}</span><select name="specialty">${options(CATEGORIES, target?.specialty)}</select></label>
     </div>
-    ${target ? `<label class="check"><input type="checkbox" name="active"${target.active ? ' checked' : ''}> الحساب مفعّل</label>` : ''}`, {
+    ${target ? `<label class="check"><input type="checkbox" name="active"${target.active ? ' checked' : ''}> ${tr('الحساب مفعّل')}</label>` : ''}`, {
     onOpen: (form) => {
       const sync = () => { form.elements.specialty.disabled = form.elements.role.value !== 'technician'; };
       form.elements.role.addEventListener('change', sync);
@@ -104,17 +106,17 @@ function userModal(target) {
     },
     onSubmit: async (v) => {
       const name = v.name.trim();
-      if (!name) throw new Error('عبّئ الاسم');
+      if (!name) throw new Error(tr('عبّئ الاسم'));
       const fields = { full_name: name, role: v.role, specialty: v.role === 'technician' ? v.specialty : null };
       if (target) {
         await save(async () => {
           await updateRow('profiles', target.id, { ...fields, active: v.active === 'on' });
           if (v.password) await manageUser({ action: 'password', id: target.id, password: v.password });
         });
-        toast('تم الحفظ');
+        toast(tr('تم الحفظ'));
       } else {
         await save(() => manageUser({ action: 'create', username: v.username.trim().toLowerCase(), password: v.password, ...fields }));
-        toast('تمت إضافة المستخدم');
+        toast(tr('تمت إضافة المستخدم'));
       }
     },
   });
@@ -130,25 +132,25 @@ function exportData() {
 
 const Settings = {
   key: 'settings',
-  title: 'الإعدادات',
+  title: tr('الإعدادات'),
   roles: ['admin'],
-  menu: () => [{ page: '', label: 'المستخدمين والنظام', icon: 'users' }],
+  menu: () => [{ page: '', label: tr('المستخدمين والنظام'), icon: 'users' }],
   pages: {
     '': () => ({
       html: `
-        ${pageHeader('settings', 'الإعدادات', 'الرئيسية / الإعدادات', `<button class="btn primary" id="add-user">${icon('plus')} إضافة مستخدم</button>`)}
+        ${pageHeader('settings', tr('الإعدادات'), tr('الرئيسية / الإعدادات'), `<button class="btn primary" id="add-user">${icon('plus')} ${tr('إضافة مستخدم')}</button>`)}
         <section class="card">
-          <h2>المستخدمين</h2>
-          ${table(['الاسم', 'اسم المستخدم', 'الدور', 'التخصص', 'الحالة', ''], DB.data.users.map((u) => ({
+          <h2>${tr('المستخدمين')}</h2>
+          ${table([tr('الاسم'), tr('اسم المستخدم'), tr('الدور'), tr('التخصص'), tr('الحالة'), ''], DB.data.users.map((u) => ({
             cells: [esc(u.name), `<span class="ltr">${esc(u.username)}</span>`, ROLES[u.role], CATEGORIES[u.specialty] || '—',
-              `<span class="badge ${u.active ? 's-closed' : 's-new'}">${u.active ? 'مفعّل' : 'موقوف'}</span>`,
-              `<button class="btn small" data-edit="${u.id}">تعديل</button>`],
+              `<span class="badge ${u.active ? 's-closed' : 's-new'}">${u.active ? tr('مفعّل') : tr('موقوف')}</span>`,
+              `<button class="btn small" data-edit="${u.id}">${tr('تعديل')}</button>`],
           })))}
         </section>
         <section class="card">
-          <h2>البيانات</h2>
-          <p class="hint">البيانات محفوظة في Supabase. تقدر تنزل نسخة منها (بدون الصور).</p>
-          <button class="btn" id="export">${icon('stockIn')} تنزيل نسخة من البيانات</button>
+          <h2>${tr('البيانات')}</h2>
+          <p class="hint">${tr('البيانات محفوظة في Supabase. تقدر تنزل نسخة منها (بدون الصور).')}</p>
+          <button class="btn" id="export">${icon('stockIn')} ${tr('تنزيل نسخة من البيانات')}</button>
         </section>`,
       mount(root) {
         $('#add-user', root).addEventListener('click', () => userModal());
@@ -171,7 +173,7 @@ function renderApp(user, app, pageKey, param) {
   $('#root').innerHTML = `
     <div class="shell">
       <aside class="sidebar">
-        <a class="brand" href="#/apps">${icon('wrench')}<div><b>صيانة الفندق</b><small>${app.title}</small></div></a>
+        <a class="brand" href="#/apps">${icon('wrench')}<div><b>${tr('صيانة الفندق')}</b><small>${app.title}</small></div></a>
         <nav>
           ${menu.map((m) => `
             <a href="#/${app.key}${m.page ? `/${m.page}` : ''}" class="${m === current ? 'active' : ''}">
@@ -179,17 +181,18 @@ function renderApp(user, app, pageKey, param) {
             </a>`).join('')}
           <hr>
           ${appsFor(user).filter((a) => a.key !== app.key).map((a) => `<a href="#/${a.key}">${icon(a.icon)}<span>${a.title}</span></a>`).join('')}
-          <a href="#/apps">${icon('grid')}<span>التطبيقات</span></a>
+          <a href="#/apps">${icon('grid')}<span>${tr('التطبيقات')}</span></a>
         </nav>
       </aside>
       <div class="backdrop"></div>
       <div class="main">
         <header class="topbar">
-          <button class="icon-btn menu-btn" id="menu" aria-label="القائمة">${icon('menu')}</button>
+          <button class="icon-btn menu-btn" id="menu" aria-label="${tr('القائمة')}">${icon('menu')}</button>
           <div class="spacer"></div>
-          ${newCount ? `<a class="notice" href="#/tickets/list/new">${icon('bell')} بلاغات بانتظار التوجيه <i>${newCount}</i></a>` : ''}
+          ${newCount ? `<a class="notice" href="#/tickets/list/new">${icon('bell')} ${tr('بلاغات بانتظار التوجيه')} <i>${newCount}</i></a>` : ''}
+          ${langSelect()}
           <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${ROLES[user.role]}</small></div></div>
-          <button class="icon-btn" id="logout" aria-label="تسجيل الخروج" title="تسجيل الخروج">${icon('logout')}</button>
+          <button class="icon-btn" id="logout" aria-label="${tr('تسجيل الخروج')}" title="${tr('تسجيل الخروج')}">${icon('logout')}</button>
         </header>
         <div class="content" id="content">${page.html}</div>
       </div>
@@ -267,7 +270,7 @@ async function sync() {
   if (!changed || !DB.me) return;
   const user = currentUser();
   if (!user) return logout(); /* الحساب توقف */
-  if (isManager(user) && DB.data.tickets.some((t) => !before.has(t.id) && t.createdBy !== user.id)) toast('وصل بلاغ صيانة جديد 🔔');
+  if (isManager(user) && DB.data.tickets.some((t) => !before.has(t.id) && t.createdBy !== user.id)) toast(tr('وصل بلاغ صيانة جديد 🔔'));
   const busy = $('#modal-root .overlay:not(.closing)') || $('#ticket-form, #voucher-form') || document.activeElement?.matches('input, textarea, select');
   if (!busy) render();
 }
@@ -276,7 +279,7 @@ const refresh = () => { if (Date.now() - lastSync > 10000) sync(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
 async function boot() {
-  $('#root').innerHTML = '<main class="loading" role="status">جاري التحميل...</main>';
+  $('#root').innerHTML = `<main class="loading" role="status">${tr('جاري التحميل...')}</main>`;
   Push.init();
   const { data: { session } } = await sb.auth.getSession();
   if (session) {

@@ -1,5 +1,34 @@
 'use strict';
 /* يستقبل الإشعارات حتى والموقع مقفل. ما يخزن أي ملفات */
+importScripts('lang.js');
+
+const CATEGORY_NAMES = {
+  electric: 'كهرباء', plumbing: 'سباكة', ac: 'تكييف وتبريد', carpentry: 'نجارة وأثاث',
+  paint: 'دهان', electronics: 'تلفزيون وإلكترونيات', general: 'صيانة عامة',
+};
+const TITLES = { new: 'بلاغ جديد', assigned: 'بلاغ موجّه لك', closed: 'تم إنجاز البلاغ', test: 'إشعار تجريبي' };
+
+/* اللغة اللي اختارها صاحب الجوال */
+async function savedLanguage() {
+  try {
+    const saved = await (await caches.open('hms-lang')).match('lang');
+    return saved ? await saved.text() : 'ar';
+  } catch { return 'ar'; }
+}
+
+/* نكتب العنوان والنص من بيانات البلاغ. لو ما وصلت نعرض النص العربي الجاهز */
+function compose(message, lang) {
+  const info = message.info;
+  if (!info || !TITLES[info.event]) return message;
+  const word = (text) => tr(text, null, lang);
+  if (info.event === 'test') return { title: word(TITLES.test), body: word('الإشعارات شغّالة على هذا الجهاز') };
+  const urgent = info.urgent && info.event !== 'closed' ? `${word('عاجل')}: ` : '';
+  const place = info.place === 'room' ? `${word('غرفة')} ${info.room}` : info.room;
+  return {
+    title: `${urgent}${word(TITLES[info.event])} #${info.no}`,
+    body: [info.hotel && word(info.hotel), place, word(CATEGORY_NAMES[info.category])].filter(Boolean).join(' — '),
+  };
+}
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -8,13 +37,16 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data.json(); } catch { /* رسالة بدون محتوى */ }
-  e.waitUntil(self.registration.showNotification(data.title || 'صيانة العليان', {
-    body: data.body || '',
-    icon: 'icon-192.png',
-    lang: 'ar',
-    dir: 'rtl',
-    tag: data.tag,
-    data: { hash: data.url || '' },
+  e.waitUntil(savedLanguage().then((lang) => {
+    const text = compose(data, lang);
+    return self.registration.showNotification(text.title || 'صيانة العليان', {
+      body: text.body || '',
+      icon: 'icon-192.png',
+      lang,
+      dir: lang === 'en' || lang === 'hi' ? 'ltr' : 'rtl',
+      tag: data.tag,
+      data: { hash: data.url || '' },
+    });
   }));
 });
 

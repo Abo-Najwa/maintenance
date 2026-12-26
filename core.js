@@ -2,25 +2,25 @@
 /* الأساسيات: الثوابت، الأيقونات، وأدوات الواجهة */
 
 const ROLES = {
-  admin: 'مدير النظام',
-  manager: 'مدير الصيانة',
-  supervisor: 'مشرف الصيانة',
-  technician: 'فني صيانة',
-  reception: 'الاستقبال',
-  housekeeping: 'هاوسكيبنق',
-  storekeeper: 'أمين المستودع',
+  admin: tr('مدير النظام'),
+  manager: tr('مدير الصيانة'),
+  supervisor: tr('مشرف الصيانة'),
+  technician: tr('فني صيانة'),
+  reception: tr('الاستقبال'),
+  housekeeping: tr('هاوسكيبنق'),
+  storekeeper: tr('أمين المستودع'),
 };
 const CATEGORIES = {
-  electric: 'كهرباء',
-  plumbing: 'سباكة',
-  ac: 'تكييف وتبريد',
-  carpentry: 'نجارة وأثاث',
-  paint: 'دهان',
-  electronics: 'تلفزيون وإلكترونيات',
-  general: 'صيانة عامة',
+  electric: tr('كهرباء'),
+  plumbing: tr('سباكة'),
+  ac: tr('تكييف وتبريد'),
+  carpentry: tr('نجارة وأثاث'),
+  paint: tr('دهان'),
+  electronics: tr('تلفزيون وإلكترونيات'),
+  general: tr('صيانة عامة'),
 };
-const PRIORITIES = { normal: 'عادي', high: 'مهم', urgent: 'عاجل' };
-const STATUSES = { new: 'جديد', assigned: 'موجّه للفني', progress: 'قيد التنفيذ', closed: 'مغلق' };
+const PRIORITIES = { normal: tr('عادي'), high: tr('مهم'), urgent: tr('عاجل') };
+const STATUSES = { new: tr('جديد'), assigned: tr('موجّه للفني'), progress: tr('قيد التنفيذ'), closed: tr('مغلق') };
 /* أسماء الفنادق: أضف أو عدّل من هنا */
 const HOTELS = [
   'العليان قراند',
@@ -61,7 +61,7 @@ const options = (map, selected) => Object.entries(map)
   .join('');
 
 const hotelOptions = (selected) => HOTELS
-  .map((h) => `<option value="${esc(h)}"${h === selected ? ' selected' : ''}>${esc(h)}</option>`)
+  .map((h) => `<option value="${esc(h)}"${h === selected ? ' selected' : ''}>${esc(tr(h))}</option>`)
   .join('');
 
 /* ---------- موقع رافع البلاغ وجهازه ---------- */
@@ -88,9 +88,9 @@ function deviceId() {
 
 function deviceName(agent = '') {
   if (!agent) return '—';
-  const system = [[/iPhone/, 'آيفون'], [/iPad/, 'آيباد'], [/Android/, 'أندرويد'], [/Windows/, 'ويندوز'], [/Mac OS/, 'ماك'], [/Linux/, 'لينكس']]
-    .find(([pattern]) => pattern.test(agent))?.[1] || 'جهاز غير معروف';
-  const browser = [[/Edg(A|iOS)?\//, 'Edge'], [/SamsungBrowser/, 'متصفح سامسونج'], [/CriOS|Chrome\//, 'Chrome'], [/FxiOS|Firefox\//, 'Firefox'], [/Safari\//, 'Safari']]
+  const system = [[/iPhone/, tr('آيفون')], [/iPad/, tr('آيباد')], [/Android/, tr('أندرويد')], [/Windows/, tr('ويندوز')], [/Mac OS/, tr('ماك')], [/Linux/, tr('لينكس')]]
+    .find(([pattern]) => pattern.test(agent))?.[1] || tr('جهاز غير معروف');
+  const browser = [[/Edg(A|iOS)?\//, 'Edge'], [/SamsungBrowser/, tr('متصفح سامسونج')], [/CriOS|Chrome\//, 'Chrome'], [/FxiOS|Firefox\//, 'Firefox'], [/Safari\//, 'Safari']]
     .find(([pattern]) => pattern.test(agent))?.[1];
   return browser ? `${system} — ${browser}` : system;
 }
@@ -143,7 +143,7 @@ function compressImage(file, max = 1280) {
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL('image/jpeg', 0.72));
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`تعذر قراءة الصورة: ${file.name}`)); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`${tr('تعذر قراءة الصورة:')} ${file.name}`)); };
     img.src = url;
   });
 }
@@ -158,14 +158,14 @@ function toast(message, type = 'ok') {
   setTimeout(() => el.remove(), 3500);
 }
 
-const photoGrid = (ids) => `<div class="thumbs">${ids.map((id) => `<button type="button" class="thumb"><img data-photo="${esc(id)}" alt="صورة البلاغ"></button>`).join('')}</div>`;
+const photoGrid = (ids) => `<div class="thumbs">${ids.map((id) => `<button type="button" class="thumb"><img data-photo="${esc(id)}" alt="${tr('صورة البلاغ')}"></button>`).join('')}</div>`;
 
 /* حقل رفع صور مع معاينة. يرجع دالة get تعطي الصور المضغوطة */
 function photoPicker(container) {
   let list = [];
   let pending = Promise.resolve();
   container.innerHTML = `
-    <label class="dropzone">${icon('camera')}<span>التقط أو اختر صور</span>
+    <label class="dropzone">${icon('camera')}<span>${tr('التقط أو اختر صور')}</span>
       <input type="file" accept="image/*" multiple class="sr-only">
     </label>
     <div class="thumbs"></div>`;
@@ -175,7 +175,7 @@ function photoPicker(container) {
   let working = 0;
   const draw = () => {
     thumbs.innerHTML = list.map((src, i) => `
-      <div class="thumb"><img src="${src}" alt="معاينة"><button type="button" class="remove" data-i="${i}" aria-label="حذف الصورة">×</button></div>`).join('');
+      <div class="thumb"><img src="${src}" alt="${tr('معاينة')}"><button type="button" class="remove" data-i="${i}" aria-label="${tr('حذف الصورة')}">×</button></div>`).join('');
   };
   input.addEventListener('change', () => {
     const files = [...input.files];
@@ -208,16 +208,16 @@ function closeModal() {
   setTimeout(() => overlay.remove(), 180);
 }
 
-function openModal(title, body, { submitText = 'حفظ', onSubmit, onOpen } = {}) {
+function openModal(title, body, { submitText = tr('حفظ'), onSubmit, onOpen } = {}) {
   const root = $('#modal-root');
   root.innerHTML = `
     <div class="overlay">
       <form class="modal" role="dialog" aria-modal="true">
-        <header><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close aria-label="إغلاق">${icon('x')}</button></header>
+        <header><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close aria-label="${tr('إغلاق')}">${icon('x')}</button></header>
         <div class="modal-body">${body}</div>
         <footer>
           <button class="btn primary" type="submit">${esc(submitText)}</button>
-          <button class="btn" type="button" data-close>إلغاء</button>
+          <button class="btn" type="button" data-close>${tr('إلغاء')}</button>
         </footer>
       </form>
     </div>`;
@@ -253,7 +253,7 @@ const stat = (href, label, value, tone, iconName) => `
   <a class="stat ${tone}" href="${href}"><div><b>${value}</b><span>${esc(label)}</span></div>${icon(iconName)}</a>`;
 
 /* كل خلية تحمل عنوان عمودها حتى يتحول الجدول إلى بطاقات في الجوال */
-function table(headers, rows, empty = 'لا توجد بيانات') {
+function table(headers, rows, empty = tr('لا توجد بيانات')) {
   if (!rows.length) return `<div class="empty">${esc(empty)}</div>`;
   return `<div class="table-wrap"><table>
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
