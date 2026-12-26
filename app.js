@@ -256,7 +256,7 @@ function openRow(e) {
 document.addEventListener('click', openRow);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') openRow(e);
-  if (e.key === 'Escape') { $('#lightbox').hidden = true; closeModal(); }
+  if (e.key === 'Escape') { $('#lightbox').hidden = true; if (!closeTool()) closeModal(); }
 });
 
 /* تكبير الصور */

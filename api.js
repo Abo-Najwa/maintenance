@@ -256,8 +256,10 @@ const Photos = {
   urls: new Map(),
   async upload(list) {
     const paths = [];
-    for (const dataUrl of list) {
-      const path = `${DB.me}/${uid()}.jpg`;
+    for (const entry of list) {
+      /* tag يبين في اسم الملف مصدر الصورة (كاميرا النظام أو ملف) */
+      const { data: dataUrl, tag } = typeof entry === 'string' ? { data: entry } : entry;
+      const path = `${DB.me}/${uid()}${tag ? `-${tag}` : ''}.jpg`;
       unwrap(await sb.storage.from('ticket-photos').upload(path, toBlob(dataUrl), { contentType: 'image/jpeg' }));
       paths.push(path);
     }

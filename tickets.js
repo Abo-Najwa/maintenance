@@ -227,6 +227,7 @@ const Tickets = (() => {
           <p class="pre">${esc(t.description)}</p>
           ${t.photos.length ? `<h2>${tr('صور البلاغ')}</h2>${photoGrid(t.photos)}` : ''}
         </section>
+        ${compareCard(t)}
         ${isManager(user) ? originCard(t.origin) : ''}
         ${t.closePhotos.length ? `
           <section class="card ${open ? '' : 'done'}">
@@ -249,6 +250,7 @@ const Tickets = (() => {
         </section>`,
       mount(root) {
         loadPhotos(root);
+        bindCompare(root);
         const handlers = {
           print: () => window.print(),
           delete: async () => {
@@ -349,7 +351,7 @@ const Tickets = (() => {
       <label class="field"><span>${tr('ما الذي تم عمله؟')}</span><textarea name="resolution" rows="3" required maxlength="1000"></textarea></label>
       <div class="field"><span>${tr('صور بعد الإصلاح')} <em class="req">${tr('(إلزامية)')}</em></span><div id="close-photos"></div></div>`, {
       submitText: tr('إقفال البلاغ'),
-      onOpen: (form) => photoPicker($('#close-photos', form)),
+      onOpen: (form) => closePicker($('#close-photos', form), t),
       onSubmit: async ({ resolution }, picker) => {
         const images = await picker.get();
         if (!images.length) throw new Error(tr('لا يمكن إقفال البلاغ بدون صورة'));

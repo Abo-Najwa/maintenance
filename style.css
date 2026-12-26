@@ -313,6 +313,50 @@ html:lang(hi) body { font-family: 'Noto Sans Devanagari', 'Tajawal', 'Kohinoor D
 }
 
 /* ---------- الطباعة ---------- */
+/* الكاميرا والتأشير على الصور: ملء الشاشة */
+.tool { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; background: #0d1117; color: #fff; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.tool-stage { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden; }
+.tool-stage canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; touch-action: none; }
+.frame { position: relative; overflow: hidden; }
+.frame video, .frame img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.frame video { object-fit: cover; }
+.frame .ghost { pointer-events: none; }
+.tool-msg { position: absolute; }
+.tool-bar { padding: 10px 14px 16px; }
+.tool-hint { text-align: center; font-size: 14px; margin-bottom: 8px; color: #cfd6df; }
+.tool-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tool-row.center { justify-content: center; }
+.tool .opacity { display: flex; flex: 1; align-items: center; gap: 8px; font-size: 13px; }
+.tool .opacity input { flex: 1; }
+.tool .btn { background: rgb(255 255 255 / .14); border-color: transparent; color: #fff; }
+.tool .btn.primary { background: var(--teal); }
+.tool .btn.active { background: #fff; color: var(--nav); }
+.shoot-row { flex-wrap: nowrap; }
+.shoot-row > * { flex: 1; }
+.shoot-row .btn { flex: 0 0 auto; }
+.shoot-row span { visibility: hidden; flex-basis: 70px; flex-grow: 0; }
+.shoot-row .shutter { flex: 0 0 70px; height: 70px; margin-inline: auto; border: 4px solid #fff; border-radius: 50%; background: radial-gradient(circle, #fff 58%, transparent 62%); cursor: pointer; }
+.shoot-row .shutter:disabled { opacity: .35; }
+
+/* صور الإقفال والتأشير */
+.shot-buttons { display: grid; gap: 8px; }
+button.dropzone { width: 100%; background: none; font: inherit; }
+.shot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.flag { position: absolute; inset-inline: 0; bottom: 0; background: rgb(216 147 48 / .94); color: #fff; font-size: 10px; line-height: 1.5; }
+.mini .flag { font-size: 0; height: 6px; }
+
+/* مقارنة قبل وبعد */
+.compare { position: relative; width: 100%; aspect-ratio: 4 / 3; margin-inline: auto; overflow: hidden; border-radius: 8px; background: var(--bg); cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg); pointer-events: none; }
+.compare i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 6px rgb(0 0 0 / .5); }
+.compare .tag { position: absolute; top: 8px; padding: 1px 12px; border-radius: 30px; background: rgb(0 0 0 / .62); color: #fff; font-size: 13px; }
+.compare .tag.before { inset-inline-start: 8px; }
+.compare .tag.after { inset-inline-end: 8px; }
+#compare input[type=range] { display: block; width: 100%; margin-block: 10px; }
+#compare .chips { margin: 0 0 8px; }
+#compare .chip { background: #fff; cursor: pointer; }
+#compare .chip.active { background: var(--nav); color: #fff; }
+
 @media print {
   body { background: #fff; }
   .sidebar, .topbar, .toolbar, .filters, .no-print, .page-header .btn, #toasts { display: none !important; }

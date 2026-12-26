@@ -179,7 +179,8 @@ function toast(message, type = 'ok') {
   setTimeout(() => el.remove(), 3500);
 }
 
-const photoGrid = (ids) => `<div class="thumbs">${ids.map((id) => `<button type="button" class="thumb"><img data-photo="${esc(id)}" alt="${tr('صورة البلاغ')}"></button>`).join('')}</div>`;
+/* صور الإقفال المرفوعة من الملفات ينتهي اسمها بـ -g */
+const photoGrid = (ids) => `<div class="thumbs">${ids.map((id) => `<button type="button" class="thumb"><img data-photo="${esc(id)}" alt="${tr('صورة البلاغ')}">${/-g\.jpg$/.test(id) ? `<span class="flag">${tr('مو من كاميرا النظام')}</span>` : ''}</button>`).join('')}</div>`;
 
 /* حقل رفع صور مع معاينة. يرجع دالة get تعطي الصور المضغوطة */
 function photoPicker(container) {
@@ -195,8 +196,11 @@ function photoPicker(container) {
   const dropzone = $('.dropzone', container);
   let working = 0;
   const draw = () => {
-    thumbs.innerHTML = list.map((src, i) => `
-      <div class="thumb"><img src="${src}" alt="${tr('معاينة')}"><button type="button" class="remove" data-i="${i}" aria-label="${tr('حذف الصورة')}">×</button></div>`).join('');
+    thumbs.innerHTML = list.map(({ src }, i) => `
+      <div class="shot">
+        <div class="thumb"><img src="${src}" alt="${tr('معاينة')}"><button type="button" class="remove" data-i="${i}" aria-label="${tr('حذف الصورة')}">×</button></div>
+        <button type="button" class="btn small mark" data-i="${i}">✎ ${tr('أشّر على العطل')}</button>
+      </div>`).join('');
   };
   input.addEventListener('change', () => {
     const files = [...input.files];
@@ -205,23 +209,35 @@ function photoPicker(container) {
     dropzone.classList.add('busy');
     pending = pending.then(async () => {
       for (const file of files) {
-        try { list.push(await compressImage(file)); }
+        try {
+          const src = await compressImage(file);
+          list.push({ src, original: src, shapes: [] });
+        }
         catch (err) { toast(err.message, 'error'); }
       }
       draw();
       dropzone.classList.toggle('busy', --working > 0);
     });
   });
-  thumbs.addEventListener('click', (e) => {
+  thumbs.addEventListener('click', async (e) => {
+    const mark = e.target.closest('.mark');
+    if (mark) {
+      const entry = list[Number(mark.dataset.i)];
+      const result = await annotate(entry.original, entry.shapes);
+      if (!result) return;
+      Object.assign(entry, { src: result.data, shapes: result.shapes });
+      return draw();
+    }
     const btn = e.target.closest('.remove');
     if (!btn) return;
     list = list.filter((_, i) => i !== Number(btn.dataset.i));
     draw();
   });
-  return { async get() { await pending; return list; } };
+  return { async get() { await pending; return list.map((entry) => entry.src); } };
 }
 
 function closeModal() {
+  closeTool();
   const overlay = $('#modal-root .overlay:not(.closing)');
   if (!overlay) return;
   overlay.classList.add('closing');
