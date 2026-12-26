@@ -308,7 +308,7 @@ const Dashboard = (() => {
     else if (locked) hotel = '';
     locked = mine;
     const excel = ['admin', 'manager'].includes(user.role)
-      ? `<button class="btn no-print" id="excel">${icon('stockIn')} ${tr('تصدير Excel')}</button>` : '';
+      ? `<a class="btn no-print" href="#/dashboard/report">${icon('printer')} ${tr('التقرير الشهري')}</a><button class="btn no-print" id="excel">${icon('stockIn')} ${tr('تصدير Excel')}</button>` : '';
     return {
       html: `
         ${pageHeader('chart', tr('لوحة مدير الصيانة'), tr('وش اشتغلنا'), `<a class="btn no-print" href="#/tickets/techs">${icon('users')} ${tr('الفنيين')}</a>${excel}<button class="btn no-print" id="print">${icon('printer')} ${tr('طباعة التقرير')}</button>`)}
@@ -370,7 +370,11 @@ const Dashboard = (() => {
     icon: 'chart',
     color: '#675bc8',
     roles: ['admin', 'manager', 'supervisor'],
-    menu: () => [{ page: '', label: tr('لوحة المتابعة'), icon: 'chart' }],
-    pages: { '': home },
+    duration,
+    menu: (user) => [
+      { page: '', label: tr('لوحة المتابعة'), icon: 'chart' },
+      ...(['admin', 'manager'].includes(user.role) ? [{ page: 'report', label: tr('التقرير الشهري'), icon: 'printer' }] : []),
+    ],
+    pages: { '': home, report: (user) => Reports.page(user) },
   };
 })();

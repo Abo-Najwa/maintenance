@@ -38,7 +38,7 @@ function renderLogin() {
       const user = await signIn(form.elements.username.value, form.elements.password.value);
       startLive();
       /* لو جاء من إشعار نوديه لنفس البلاغ */
-      const start = /^#\/(tickets\/view|store\/item)\//.test(location.hash) ? location.hash : user.role === 'manager' ? '#/dashboard' : '#/apps';
+      const start = /^#\/(tickets\/view\/|tickets\/guests|store\/item\/)/.test(location.hash) ? location.hash : user.role === 'manager' ? '#/dashboard' : '#/apps';
       if (location.hash === start) render();
       else location.hash = start;
     } catch (err) {
@@ -59,6 +59,10 @@ async function logout() {
 }
 
 const roleLine = (user) => `${ROLES[user.role]}${hotelOf(user) ? ` · ${esc(tr(hotelOf(user)))}` : ''}`;
+const guestNotice = (user) => {
+  const n = Guests.pending(user).length;
+  return n ? `<a class="notice" href="#/tickets/guests">${icon('bell')} ${tr('طلبات من النزلاء')} <i>${n}</i></a>` : '';
+};
 
 /* ---------- شاشة التطبيقات ---------- */
 function renderLauncher(user) {
@@ -68,6 +72,7 @@ function renderLauncher(user) {
       <header>
         <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${roleLine(user)}</small></div></div>
         <div class="actions">
+          ${guestNotice(user)}
           ${langSelect()}
           ${user.role === 'admin' ? `<a class="btn" href="#/settings">${icon('settings')} ${tr('الإعدادات')}</a>` : ''}
           <button class="btn" id="logout">${icon('logout')} ${tr('خروج')}</button>
@@ -200,6 +205,7 @@ function renderApp(user, app, pageKey, param) {
           <button class="icon-btn menu-btn" id="menu" aria-label="${tr('القائمة')}">${icon('menu')}</button>
           <div class="spacer"></div>
           ${newCount ? `<a class="notice" href="#/tickets/list/new">${icon('bell')} ${tr('بلاغات بانتظار التوجيه')} <i>${newCount}</i></a>` : ''}
+          ${guestNotice(user)}
           ${langSelect()}
           <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${roleLine(user)}</small></div></div>
           <button class="icon-btn" id="logout" aria-label="${tr('تسجيل الخروج')}" title="${tr('تسجيل الخروج')}">${icon('logout')}</button>
@@ -275,12 +281,14 @@ async function sync() {
   if (!DB.me) return;
   lastSync = Date.now();
   const before = new Set(DB.data.tickets.map((t) => t.id));
+  const beforeGuests = new Set(DB.data.guests.map((g) => g.id));
   let changed;
   try { changed = await DB.load(); } catch { return; }
   if (!changed || !DB.me) return;
   const user = currentUser();
   if (!user) return logout(); /* الحساب توقف */
   if (isManager(user) && DB.data.tickets.some((t) => !before.has(t.id) && t.createdBy !== user.id)) toast(tr('وصل بلاغ صيانة جديد 🔔'));
+  if (Guests.pending(user).some((g) => !beforeGuests.has(g.id))) toast(tr('وصل طلب من نزيل 🔔'));
   const busy = $('#modal-root .overlay:not(.closing)') || $('#ticket-form, #voucher-form') || document.activeElement?.matches('input, textarea, select');
   if (!busy) render();
 }

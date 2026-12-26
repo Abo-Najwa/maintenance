@@ -22,12 +22,22 @@ const Tickets = (() => {
   const place = (t) => (t.place === 'room' ? `${tr('غرفة')} ${t.room}` : t.room);
   const badge = (t) => `<span class="badge s-${t.status}">${STATUSES[t.status]}</span>`;
   const priority = (t) => `<span class="badge p-${t.priority}">${PRIORITIES[t.priority]}</span>`;
+  const OCCUPANCY = { occupied: tr('فيها نزيل'), vacant: tr('فاضية') };
+  const occupancy = (t) => (t.occupancy && t.status !== 'closed' ? `<span class="occupancy ${t.occupancy}">${OCCUPANCY[t.occupancy]}</span>` : '');
+  /* حقول حالة الغرفة، في البلاغ الجديد وفي نافذة التعديل */
+  const visitFields = (t) => `
+    <div class="field full"><span>${tr('حالة الغرفة (اختياري)')}</span>
+      <div class="segmented">
+        ${Object.entries({ '': tr('غير محدد'), ...OCCUPANCY }).map(([k, v]) => `<label><input type="radio" name="occupancy" value="${k}"${k === (t?.occupancy || '') ? ' checked' : ''}><span>${v}</span></label>`).join('')}
+      </div>
+    </div>
+    <label class="field full"><span>${tr('وقت الدخول المناسب (اختياري)')}</span><input name="visit_time" maxlength="60" value="${esc(t?.visitTime)}" placeholder="${tr('مثال: بعد الساعة 2 الظهر')}"></label>`;
 
   const ticketTable = (list, empty) => table(
     [tr('رقم البلاغ'), tr('الفندق'), tr('الموقع'), tr('التخصص'), tr('الأولوية'), tr('الحالة'), tr('الفني'), tr('التاريخ')],
     list.map((t) => ({
       href: `#/tickets/view/${t.id}`,
-      cells: [`<b>#${t.no}</b>`, esc(t.hotel ? tr(t.hotel) : '—'), esc(place(t)), CATEGORIES[t.category], priority(t), badge(t),
+      cells: [`<b>#${t.no}</b>`, esc(t.hotel ? tr(t.hotel) : '—'), `${esc(place(t))}${occupancy(t)}`, CATEGORIES[t.category], priority(t), badge(t),
         esc(t.assignedTo ? DB.userName(t.assignedTo) : '—'), fmtDate(t.createdAt)],
     })),
     empty,
@@ -47,8 +57,12 @@ const Tickets = (() => {
           ${stat('#/tickets/list/progress', tr('قيد التنفيذ'), count('progress'), 'blue', 'clock')}
           ${stat('#/tickets/list/closed', tr('مغلقة'), count('closed'), 'green', 'check')}
         </div>
+        ${!DB.data.extras && ['admin', 'manager'].includes(user.role)
+          ? `<div class="banner"><span>${tr('خريطة الغرف وبلاغات النزلاء تحتاج تشغيل ملف {file} في Supabase', { file: '07_rooms_guests.sql' })}</span></div>` : ''}
         <div class="tiles">
           ${canCreate(user) ? tile('#/tickets/new', 'plus', tr('بلاغ جديد')) : ''}
+          ${DB.data.extras && Rooms.canSee(user) ? tile('#/tickets/map', 'grid', tr('خريطة الغرف')) : ''}
+          ${DB.data.extras && Guests.canHandle(user) ? tile('#/tickets/guests', 'bell', tr('بلاغات النزلاء')) : ''}
           ${tile('#/tickets/list', 'list', user.role === 'technician' ? tr('مهامي') : tr('كل البلاغات'))}
           ${isManager(user) ? tile('#/store/new-out', 'stockOut', tr('صرف مواد')) : ''}
           ${isManager(user) ? tile('#/tickets/techs', 'users', tr('الفنيين')) : ''}
@@ -99,14 +113,18 @@ const Tickets = (() => {
     };
   }
 
-  function newPage(user) {
+  function newPage(user, from) {
     if (!canCreate(user)) return null;
+    /* من خريطة الغرف: رقم الفندق~رقم الغرفة */
+    const [index, room = ''] = String(from || '').split('~');
+    const chosen = HOTELS[index] || localStorage.getItem('hms.hotel');
+    const prefill = room ? decodeURIComponent(room) : '';
     return {
       html: `
         ${pageHeader('plus', tr('بلاغ جديد'), tr('بلاغات الصيانة / بلاغ جديد'))}
         <form class="card form" id="ticket-form">
           <label class="field full"><span>${tr('اسم الفندق')}</span><select name="hotel" required>${hotelOf(user) ? onlyHotel(hotelOf(user))
-            : `<option value="">${tr('اختر الفندق...')}</option>${hotelOptions(localStorage.getItem('hms.hotel'))}`}</select></label>
+            : `<option value="">${tr('اختر الفندق...')}</option>${hotelOptions(chosen)}`}</select></label>
           <div class="field">
             <span>${tr('مكان المشكلة')}</span>
             <div class="segmented">
@@ -114,7 +132,8 @@ const Tickets = (() => {
               <label><input type="radio" name="place" value="area"><span>${tr('مرفق عام')}</span></label>
             </div>
           </div>
-          <label class="field"><span id="room-label">${tr('رقم الغرفة')}</span><input name="room" required maxlength="40" placeholder="${tr('مثال:')} 205"></label>
+          <label class="field"><span id="room-label">${tr('رقم الغرفة')}</span><input name="room" required maxlength="40" placeholder="${tr('مثال:')} 205" value="${esc(prefill)}"></label>
+          ${DB.data.extras ? `<div class="full" id="visit">${visitFields()}</div>` : ''}
           <label class="field"><span>${tr('التخصص المطلوب')}</span><select name="category" required><option value="">${tr('اختر...')}</option>${options(CATEGORIES)}</select></label>
           <div class="field">
             <span>${tr('الأولوية')}</span>
@@ -156,6 +175,8 @@ const Tickets = (() => {
         form.addEventListener('change', (e) => {
           if (e.target.name !== 'place') return;
           const isRoom = e.target.value === 'room';
+          const visit = $('#visit', root);
+          if (visit) visit.hidden = !isRoom;
           $('#room-label', root).textContent = isRoom ? tr('رقم الغرفة') : tr('اسم المرفق');
           form.elements.room.placeholder = isRoom ? tr('مثال: 205') : tr('مثال: اللوبي، المطعم، المسبح');
         });
@@ -170,12 +191,21 @@ const Tickets = (() => {
             await Promise.race([latest, new Promise((r) => setTimeout(r, 12000))]);
             const at = located || { status: 'unavailable' };
             const photos = await Photos.upload(await picker.get());
-            const id = await save(() => rpc('create_ticket', {
-              p_hotel: v.hotel, p_lat: at.lat ?? null, p_lng: at.lng ?? null, p_accuracy: at.accuracy ?? null,
-              p_location_status: at.status, p_device_id: deviceId(),
-              p_place: v.place, p_room: v.room.trim(), p_category: v.category, p_priority: v.priority,
-              p_description: v.description.trim(), p_photos: photos,
-            }));
+            const id = await save(async () => {
+              const created = await rpc('create_ticket', {
+                p_hotel: v.hotel, p_lat: at.lat ?? null, p_lng: at.lng ?? null, p_accuracy: at.accuracy ?? null,
+                p_location_status: at.status, p_device_id: deviceId(),
+                p_place: v.place, p_room: v.room.trim(), p_category: v.category, p_priority: v.priority,
+                p_description: v.description.trim(), p_photos: photos,
+              });
+              const time = (v.visit_time || '').trim();
+              if (v.place === 'room' && (v.occupancy || time)) {
+                /* البلاغ انرسل، فلو تعذر حفظ حالة الغرفة ما نوقفه */
+                await rpc('set_ticket_visit', { p_ticket: created, p_occupancy: v.occupancy || null, p_visit_time: time })
+                  .catch((err) => toast(err.message, 'error'));
+              }
+              return created;
+            });
             localStorage.setItem('hms.hotel', v.hotel);
             celebrate(tr('تم إرسال البلاغ لمشرف الصيانة'));
             location.hash = `#/tickets/view/${id}`;
@@ -199,6 +229,8 @@ const Tickets = (() => {
     if (canWork(user, t) && ['assigned', 'progress'].includes(t.status)) actions.push(`<button class="btn green" data-act="close">${icon('check')} ${tr('إقفال البلاغ')}</button>`);
     if (isManager(user) && !open) actions.push(`<button class="btn" data-act="reopen">${icon('history')} ${tr('إعادة فتح')}</button>`);
     if (isManager(user) && open) actions.push(`<a class="btn" href="#/store/new-out/${t.id}">${icon('stockOut')} ${tr('صرف مواد')}</a>`);
+    const roomVisit = DB.data.extras && t.place === 'room';
+    if (roomVisit && open && canCreate(user)) actions.push(`<button class="btn" data-act="visit">${icon('clock')} ${tr('حالة الغرفة')}</button>`);
     actions.push(`<button class="btn" data-act="note">${tr('إضافة ملاحظة')}</button>`);
     actions.push(`<button class="btn" data-act="print">${icon('printer')} ${tr('طباعة')}</button>`);
     if (['admin', 'manager'].includes(user.role)) actions.push(`<button class="btn danger" data-act="delete">${icon('x')} ${tr('حذف البلاغ')}</button>`);
@@ -215,7 +247,12 @@ const Tickets = (() => {
       [tr('الفني'), esc(t.assignedTo ? DB.userName(t.assignedTo) : tr('لم يُوجّه بعد'))],
       [tr('وقت التوجيه'), fmtDate(t.assignedAt)],
       [tr('وقت الإقفال'), fmtDate(t.closedAt)],
+      ...(roomVisit && open ? [
+        [tr('حالة الغرفة'), occupancy(t) || tr('غير محدد')],
+        [tr('وقت الدخول المناسب'), esc(t.visitTime || '—')],
+      ] : []),
     ];
+    const learn = DB.data.extras && open && (isManager(user) || user.role === 'technician');
 
     return {
       html: `
@@ -228,6 +265,7 @@ const Tickets = (() => {
           ${t.photos.length ? `<h2>${tr('صور البلاغ')}</h2>${photoGrid(t.photos)}` : ''}
         </section>
         ${compareCard(t)}
+        ${learn ? '<section class="card no-print" id="similar" hidden></section>' : ''}
         ${isManager(user) ? originCard(t.origin) : ''}
         ${t.closePhotos.length ? `
           <section class="card ${open ? '' : 'done'}">
@@ -251,6 +289,7 @@ const Tickets = (() => {
       mount(root) {
         loadPhotos(root);
         bindCompare(root);
+        if (learn) similarCard($('#similar', root), t);
         const handlers = {
           print: () => window.print(),
           delete: async () => {
@@ -277,6 +316,12 @@ const Tickets = (() => {
             render();
           },
           close: () => closeTicketModal(t),
+          visit: () => openModal(`${tr('حالة الغرفة')} — ${place(t)}`, visitFields(t), {
+            onSubmit: async (v) => {
+              await save(() => rpc('set_ticket_visit', { p_ticket: t.id, p_occupancy: v.occupancy || null, p_visit_time: v.visit_time.trim() }));
+              toast(tr('تم الحفظ'));
+            },
+          }),
           reopen: () => textModal(tr('إعادة فتح البلاغ'), tr('سبب إعادة الفتح'), tr('إعادة فتح'), async (text) => {
             await save(() => rpc('reopen_ticket', { p_ticket: t.id, p_reason: text }));
             toast(tr('أعيد فتح البلاغ'));
@@ -287,6 +332,23 @@ const Tickets = (() => {
         $$('[data-act]', root).forEach((b) => b.addEventListener('click', () => handlers[b.dataset.act]()));
       },
     };
+  }
+
+  /* أعطال مشابهة انقفلت قبل: يشوف الفني وش انعمل فيها */
+  async function similarCard(card, t) {
+    let list;
+    try { list = await rpc('similar_fixes', { p_ticket: t.id }); }
+    catch { return; } /* إضافة مساعدة، ما نزعج المستخدم لو تعذرت */
+    if (!list.length || !card.isConnected) return;
+    card.innerHTML = `<h2>${icon('history')} ${tr('كيف صلّحناها قبل')}</h2>${list.map((c) => `
+      <article class="fix">
+        <small>#${c.no} · ${esc(c.hotel ? tr(c.hotel) : '—')} · ${esc(place(c))} · ${fmtDate(Date.parse(c.closed_at))}${c.same_place ? ` <span class="badge p-high">${tr('نفس المكان')}</span>` : ''}</small>
+        <p>${tr('المشكلة:')} ${esc(ticketText(c.description))}</p>
+        <p class="pre"><b>${tr('الحل:')}</b> ${esc(c.resolution)}</p>
+        ${c.photo ? photoGrid([c.photo]) : ''}
+      </article>`).join('')}`;
+    card.hidden = false;
+    loadPhotos(card);
   }
 
   /* موقع وجهاز رافع البلاغ (للمدير والمشرف) */
@@ -379,9 +441,14 @@ const Tickets = (() => {
         { page: '', label: tr('الرئيسية'), icon: 'home' },
         ...(canCreate(user) ? [{ page: 'new', label: tr('بلاغ جديد'), icon: 'plus' }] : []),
         { page: 'list', label: user.role === 'technician' ? tr('مهامي') : tr('البلاغات'), icon: 'list', badge: alerts },
+        ...(DB.data.extras && Rooms.canSee(user) ? [{ page: 'map', label: tr('خريطة الغرف'), icon: 'grid' }] : []),
+        ...(DB.data.extras && Guests.canHandle(user) ? [{ page: 'guests', label: tr('بلاغات النزلاء'), icon: 'bell', badge: Guests.pending(user).length, also: ['qr'] }] : []),
         ...(isManager(user) ? [{ page: 'techs', label: tr('الفنيين'), icon: 'users' }] : []),
       ];
     },
-    pages: { '': home, list: listPage, new: newPage, view: viewPage, techs: (user) => Technicians.page(user) },
+    pages: {
+      '': home, list: listPage, new: newPage, view: viewPage, techs: (user) => Technicians.page(user),
+      map: (user) => Rooms.page(user), guests: (user) => Guests.page(user), qr: (user) => Guests.qrPage(user),
+    },
   };
 })();

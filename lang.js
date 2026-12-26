@@ -59,7 +59,7 @@ const TABLE = `
 إغلاق|Close|بند کریں|बंद करें
 إلغاء|Cancel|منسوخ|रद्द करें
 لا توجد بيانات|No data|کوئی ڈیٹا نہیں|कोई डेटा नहीं
-قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 06 بالترتيب)|The database is not ready or not updated. Run the SQL files in Supabase (01 to 06, in order)|ڈیٹا بیس تیار یا اپ ڈیٹ نہیں۔ Supabase میں SQL فائلیں چلائیں (01 سے 06 تک ترتیب سے)|डेटाबेस तैयार या अपडेट नहीं है। Supabase में SQL फ़ाइलें चलाएँ (01 से 06 तक क्रम से)
+قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 07 بالترتيب)|The database is not ready or not updated. Run the SQL files in Supabase (01 to 07, in order)|ڈیٹا بیس تیار یا اپ ڈیٹ نہیں۔ Supabase میں SQL فائلیں چلائیں (01 سے 07 تک ترتیب سے)|डेटाबेस तैयार या अपडेट नहीं है। Supabase में SQL फ़ाइलें चलाएँ (01 से 07 तक क्रम से)
 انتهت الجلسة، سجّل دخولك من جديد|Your session ended, sign in again|سیشن ختم ہو گیا، دوبارہ لاگ ان کریں|सेशन ख़त्म हो गया, दोबारा लॉग इन करें
 ما ينحذف لأنه مرتبط بسجلات أخرى|Cannot delete: it is linked to other records|حذف نہیں ہو سکتا، دوسرے ریکارڈ سے جڑا ہے|हटाया नहीं जा सकता, दूसरे रिकॉर्ड से जुड़ा है
 هذه القيمة مستخدمة من قبل|This value is already used|یہ قدر پہلے سے استعمال میں ہے|यह मान पहले से इस्तेमाल में है
@@ -506,6 +506,92 @@ const TABLE = `
 قبل وبعد|Before and after|پہلے اور بعد|पहले और बाद
 بعد|After|بعد|बाद
 قبل|Before|پہلے|पहले
+بلاغ من النزيل|Guest report|مہمان کی شکایت|मेहमान की शिकायत
+بلاغ من نزيل|Report from a guest|مہمان کی طرف سے شکایت|मेहमान की ओर से शिकायत
+طلبات من النزلاء|Guest requests|مہمانوں کی درخواستیں|मेहमानों के अनुरोध
+وصل طلب من نزيل 🔔|New guest request 🔔|مہمان کی نئی درخواست آئی ہے 🔔|मेहमान का नया अनुरोध आया है 🔔
+فيها نزيل|Occupied|مہمان موجود ہے|मेहमान मौजूद है
+فاضية|Vacant|خالی|खाली
+حالة الغرفة (اختياري)|Room status (optional)|کمرے کی حالت (اختیاری)|कमरे की स्थिति (वैकल्पिक)
+غير محدد|Not set|متعین نہیں|तय नहीं
+وقت الدخول المناسب (اختياري)|Best time to enter (optional)|داخل ہونے کا مناسب وقت (اختیاری)|अंदर आने का सही समय (वैकल्पिक)
+مثال: بعد الساعة 2 الظهر|e.g. after 2 pm|مثال: دوپہر 2 بجے کے بعد|जैसे: दोपहर 2 बजे के बाद
+خريطة الغرف وبلاغات النزلاء تحتاج تشغيل ملف {file} في Supabase|The room map and guest reports need the file {file} to be run in Supabase|کمروں کے نقشے اور مہمانوں کی شکایات کے لیے Supabase میں فائل {file} چلانا ضروری ہے|कमरों के नक्शे और मेहमान शिकायतों के लिए Supabase में फ़ाइल {file} चलानी होगी
+خريطة الغرف|Room map|کمروں کا نقشہ|कमरों का नक्शा
+بلاغات النزلاء|Guest reports|مہمانوں کی شکایات|मेहमानों की शिकायतें
+حالة الغرفة|Room status|کمرے کی حالت|कमरे की स्थिति
+وقت الدخول المناسب|Best time to enter|داخل ہونے کا مناسب وقت|अंदर आने का सही समय
+كيف صلّحناها قبل|How we fixed it before|پہلے ہم نے اسے کیسے ٹھیک کیا|पहले हमने इसे कैसे ठीक किया
+نفس المكان|Same place|وہی جگہ|वही जगह
+المشكلة:|Problem:|مسئلہ:|समस्या:
+الحل:|Fix:|حل:|हल:
+التقرير الشهري|Monthly report|ماہانہ رپورٹ|मासिक रिपोर्ट
+السطر {n} غير مفهوم. اكتبه مثل: 1: 101-120|Line {n} is not clear. Write it like: 1: 101-120|سطر {n} سمجھ نہیں آئی۔ اس طرح لکھیں: 1: 101-120|पंक्ति {n} समझ नहीं आई। ऐसे लिखें: 1: 101-120
+مخطط الغرف|Room layout|کمروں کا خاکہ|कमरों का खाका
+عبّئ الثلاث خانات واضغط «توليد»، أو اكتب بنفسك: كل سطر دور، مثل 1: 101-120, 125|Fill the three boxes and press “Generate”, or type it yourself: one floor per line, e.g. 1: 101-120, 125|تینوں خانے بھریں اور «بنائیں» دبائیں، یا خود لکھیں: ہر سطر ایک منزل، مثلاً 1: 101-120, 125|तीनों खाने भरें और «बनाएँ» दबाएँ, या खुद लिखें: हर पंक्ति एक मंज़िल, जैसे 1: 101-120, 125
+من دور|From floor|منزل سے|मंज़िल से
+إلى دور|To floor|منزل تک|मंज़िल तक
+غرف كل دور|Rooms per floor|ہر منزل کے کمرے|हर मंज़िल के कमरे
+توليد|Generate|بنائیں|बनाएँ
+الأدوار والغرف|Floors and rooms|منزلیں اور کمرے|मंज़िलें और कमरे
+تأكد من أرقام الأدوار وعدد الغرف|Check the floor numbers and room count|منزل کے نمبر اور کمروں کی تعداد چیک کریں|मंज़िल नंबर और कमरों की संख्या जाँचें
+تم حفظ {n} غرفة|{n} rooms saved|{n} کمرے محفوظ ہو گئے|{n} कमरे सहेजे गए
+فيه {n} بلاغ مفتوح من قسم ثاني|{n} open report(s) from another department|دوسرے شعبے کی {n} شکایت کھلی ہے|दूसरे विभाग की {n} शिकायत खुली है
+ما فيه بلاغات على هذه الغرفة|No reports for this room|اس کمرے کی کوئی شکایت نہیں|इस कमरे की कोई शिकायत नहीं
+بلاغ جديد لهذه الغرفة|New report for this room|اس کمرے کی نئی شکایت|इस कमरे की नई शिकायत
+بلاغات الصيانة / خريطة الغرف|Maintenance reports / Room map|مینٹیننس شکایات / کمروں کا نقشہ|रखरखाव शिकायतें / कमरों का नक्शा
+تعديل مخطط الغرف|Edit room layout|کمروں کا خاکہ تبدیل کریں|कमरों का खाका बदलें
+عليها بلاغ|Has a report|شکایت موجود|शिकायत है
+سليمة|OK|ٹھیک|ठीक
+ما دخلت غرف هذا الفندق بعد. اضغط «تعديل مخطط الغرف»|No rooms entered for this hotel yet. Press “Edit room layout”|اس ہوٹل کے کمرے ابھی درج نہیں۔ «کمروں کا خاکہ تبدیل کریں» دبائیں|इस होटल के कमरे अभी दर्ज नहीं हैं। «कमरों का खाका बदलें» दबाएँ
+ما دخلت غرف هذا الفندق بعد|No rooms entered for this hotel yet|اس ہوٹل کے کمرے ابھی درج نہیں|इस होटल के कमरे अभी दर्ज नहीं हैं
+{total} غرفة، منها {busy} عليها بلاغ|{total} rooms, {busy} with open reports|{total} کمرے، {busy} پر شکایت ہے|{total} कमरे, {busy} पर शिकायत है
+دور {n}|Floor {n}|منزل {n}|मंज़िल {n}
+غرف عليها بلاغات وما هي في المخطط:|Rooms with reports that are not in the layout:|شکایت والے کمرے جو خاکے میں نہیں:|शिकायत वाले कमरे जो खाके में नहीं हैं:
+بلاغات الصيانة / النزلاء|Maintenance reports / Guests|مینٹیننس شکایات / مہمان|रखरखाव शिकायतें / मेहमान
+باركود الغرف|Room QR codes|کمروں کے QR کوڈ|कमरों के QR कोड
+اعتمد وأرسل للصيانة|Approve and send to maintenance|منظور کریں اور مینٹیننس کو بھیجیں|मंज़ूर करें और रखरखाव को भेजें
+تجاهل|Dismiss|نظر انداز کریں|अनदेखा करें
+ما فيه طلبات من النزلاء|No guest requests|مہمانوں کی کوئی درخواست نہیں|मेहमानों का कोई अनुरोध नहीं
+تجاهل هذا الطلب؟|Dismiss this request?|یہ درخواست نظر انداز کریں؟|यह अनुरोध अनदेखा करें?
+انرسل للصيانة|Sent to maintenance|مینٹیننس کو بھیج دیا گیا|रखरखाव को भेज दिया गया
+تم تجاهل الطلب|Request dismissed|درخواست نظر انداز کر دی گئی|अनुरोध अनदेखा कर दिया गया
+امسح للإبلاغ عن عطل|Scan to report a problem|مسئلہ بتانے کے لیے اسکین کریں|समस्या बताने के लिए स्कैन करें
+تجهيز الباركود|Create QR codes|QR کوڈ تیار کریں|QR कोड तैयार करें
+إيقاف بلاغات النزلاء لهذا الفندق|Turn off guest reports for this hotel|اس ہوٹل کے لیے مہمانوں کی شکایات بند کریں|इस होटल के लिए मेहमान शिकायतें बंद करें
+النزيل يمسح الباركود بكاميرا جواله ويبلّغ بدون تسجيل دخول. الطلب ما يوصل الصيانة إلا بعد اعتماد الاستقبال.|Guests scan the code with their phone camera and report without signing in. Nothing reaches maintenance until reception approves it.|مہمان اپنے فون کے کیمرے سے کوڈ اسکین کر کے لاگ اِن کیے بغیر شکایت بھیجتا ہے۔ استقبالیہ کی منظوری کے بغیر کچھ بھی مینٹیننس تک نہیں پہنچتا۔|मेहमान अपने फ़ोन कैमरे से कोड स्कैन करके बिना लॉगिन शिकायत भेजता है। रिसेप्शन की मंज़ूरी के बिना कुछ भी रखरखाव तक नहीं पहुँचता।
+اضغط «تجهيز الباركود»|Press “Create QR codes”|«QR کوڈ تیار کریں» دبائیں|«QR कोड तैयार करें» दबाएँ
+دخّل غرف الفندق أولاً من خريطة الغرف|First enter the hotel rooms from the room map|پہلے کمروں کے نقشے سے ہوٹل کے کمرے درج کریں|पहले कमरों के नक्शे से होटल के कमरे दर्ज करें
+الباركود المطبوع لهذا الفندق ما عاد يشتغل. متأكد؟|The printed codes for this hotel will stop working. Are you sure?|اس ہوٹل کے پرنٹ شدہ کوڈ کام کرنا بند کر دیں گے۔ کیا آپ کو یقین ہے؟|इस होटल के छपे हुए कोड काम करना बंद कर देंगे। क्या आप पक्का करना चाहते हैं?
+فني الشهر|Technician of the month|مہینے کا بہترین ٹیکنیشن|महीने का श्रेष्ठ तकनीशियन
+انعاد فتحه|Reopened|دوبارہ کھلی|दोबारा खुलीं
+ما فيه إنجازات هذا الشهر|No completed work this month|اس مہینے کوئی کام مکمل نہیں ہوا|इस महीने कोई काम पूरा नहीं हुआ
+الترتيب: عدد المنجز، ويُخصم 2 عن كل بلاغ انعاد فتحه، وعند التساوي الأسرع.|Ranking: completed reports, minus 2 for each reopened one; ties go to the faster.|درجہ بندی: مکمل شکایات، ہر دوبارہ کھلنے والی پر 2 کم؛ برابری پر تیز تر آگے۔|क्रम: पूरी की गई शिकायतें, हर दोबारा खुली पर 2 घटते हैं; बराबरी पर तेज़ आगे।
+تقرير الصيانة الشهري|Monthly maintenance report|ماہانہ مینٹیننس رپورٹ|मासिक रखरखाव रिपोर्ट
+من أعمال الشهر|Work from this month|اس مہینے کے کام|इस महीने के काम
+لوحة المدير / التقرير الشهري|Manager dashboard / Monthly report|مینیجر ڈیش بورڈ / ماہانہ رپورٹ|प्रबंधक डैशबोर्ड / मासिक रिपोर्ट
+طباعة أو حفظ PDF|Print or save PDF|پرنٹ کریں یا PDF محفوظ کریں|प्रिंट करें या PDF सहेजें
+الشهر|Month|مہینہ|महीना
+المكيف|Air conditioner|اے سی|एसी
+الماء والسباكة|Water and plumbing|پانی اور پلمبنگ|पानी और प्लंबिंग
+الكهرباء والإنارة|Electricity and lights|بجلی اور روشنی|बिजली और रोशनी
+التلفزيون|Television|ٹیلی ویژن|टीवी
+الباب أو الأثاث|Door or furniture|دروازہ یا فرنیچر|दरवाज़ा या फ़र्नीचर
+شي ثاني|Something else|کچھ اور|कुछ और
+بلاغ نزيل|Guest report|مہمان کی شکایت|मेहमान शिकायत
+تعذر الإرسال، كلّم الاستقبال|Could not send. Please call reception|بھیجا نہیں جا سکا، استقبالیہ سے بات کریں|भेजा नहीं जा सका, रिसेप्शन से बात करें
+وش المشكلة؟|What is the problem?|کیا مسئلہ ہے؟|क्या समस्या है?
+تفاصيل (اختياري)|Details (optional)|تفصیل (اختیاری)|विवरण (वैकल्पिक)
+إرسال البلاغ|Send report|شکایت بھیجیں|शिकायत भेजें
+وصلنا بلاغك، وفريقنا بيتواصل معك|We received your report. Our team will take care of it|آپ کی شکایت مل گئی ہے، ہماری ٹیم آپ سے رابطہ کرے گی|आपकी शिकायत मिल गई है, हमारी टीम आपसे संपर्क करेगी
+هذا الكود غير صالح|This code is not valid|یہ کوڈ درست نہیں|यह कोड मान्य नहीं है
+الغرفة صارت فاضية|The room is now vacant|کمرہ اب خالی ہے|कमरा अब खाली है
+الغرفة فيها نزيل|A guest is in the room|کمرے میں مہمان موجود ہے|कमरे में मेहमान है
+تعديل مخطط الغرف للمدير فقط|Only the manager can edit the room layout|کمروں کا خاکہ صرف مینیجر تبدیل کر سکتا ہے|कमरों का खाका केवल प्रबंधक बदल सकता है
+عدد الغرف كبير جداً|Too many rooms|کمروں کی تعداد بہت زیادہ ہے|कमरों की संख्या बहुत ज़्यादा है
+النص طويل|The text is too long|متن بہت لمبا ہے|टेक्स्ट बहुत लंबा है
+الطلب تمت معالجته|This request was already handled|اس درخواست پر پہلے ہی کارروائی ہو چکی ہے|इस अनुरोध पर पहले ही कार्रवाई हो चुकी है
+تم إنشاء البلاغ من طلب النزيل|Report created from a guest request|مہمان کی درخواست سے شکایت بنائی گئی|मेहमान के अनुरोध से शिकायत बनाई गई
 ، |, |، |,
 `;
 
@@ -516,8 +602,10 @@ const DICTIONARY = new Map(TABLE.split('\n').filter(Boolean).map((row) => {
   return [arabic, others];
 }));
 
+/* صفحة النزيل تحفظ لغتها لحالها حتى ما تغير لغة الموظف على نفس الجهاز */
+const LANG_KEY = (typeof document !== 'undefined' && document.documentElement.dataset.langKey) || 'hms.lang';
 let LANG = 'ar';
-try { LANG = localStorage.getItem('hms.lang') || 'ar'; } catch { /* sw.js ما عنده localStorage */ }
+try { LANG = localStorage.getItem(LANG_KEY) || 'ar'; } catch { /* sw.js ما عنده localStorage */ }
 if (!LANGS[LANG]) LANG = 'ar';
 
 function tr(text, params, lang = LANG) {
@@ -552,7 +640,7 @@ if (typeof document !== 'undefined') {
 }
 
 /* نحفظ اللغة في مكان يقرأه sw.js عشان توصل الإشعارات بها */
-const shareLanguage = (lang) => self.caches?.open('hms-lang').then((cache) => cache.put('lang', new Response(lang))).catch(() => {});
+const shareLanguage = (lang) => (LANG_KEY === 'hms.lang' ? self.caches?.open('hms-lang').then((cache) => cache.put('lang', new Response(lang))).catch(() => {}) : null);
 
 const langSelect = () => `<select class="lang" data-lang aria-label="Language">${Object.entries(LANGS)
   .map(([code, name]) => `<option value="${code}"${code === LANG ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
@@ -561,7 +649,7 @@ if (typeof document !== 'undefined') {
   shareLanguage(LANG);
   document.addEventListener('change', async (e) => {
     if (!e.target.matches?.('[data-lang]')) return;
-    localStorage.setItem('hms.lang', e.target.value);
+    localStorage.setItem(LANG_KEY, e.target.value);
     await shareLanguage(e.target.value);
     location.reload();
   });

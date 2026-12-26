@@ -111,6 +111,7 @@ const Technicians = (() => {
     return {
       html: `
         ${pageHeader('users', tr('الفنيين'), tr('بلاغات الصيانة / الفنيين'), `<button class="btn primary" id="add-tech">${icon('plus')} ${tr('إضافة فني')}</button>`)}
+        ${Reports.rankingCard(Reports.thisMonth())}
         <section class="card">
           <div class="filters">
             <input type="search" id="q" placeholder="${tr('ابحث بالاسم أو الجوال أو الرقم الوظيفي...')}">

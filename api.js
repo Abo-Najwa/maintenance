@@ -25,7 +25,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 /* ---------- الأخطاء ---------- */
 function apiError(error) {
   const message = error?.message || String(error);
-  const notReady = tr('قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 06 بالترتيب)');
+  const notReady = tr('قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 07 بالترتيب)');
   const known = {
     PGRST202: notReady,
     PGRST205: notReady,
@@ -93,9 +93,20 @@ const groupBy = (rows, key) => rows.reduce((map, row) => {
   return map;
 }, new Map());
 
+/* وصف طلب النزيل ينحفظ بالعربي، فنترجم بدايته فقط ونترك كلام النزيل */
+const ticketText = (text) => String(text || '').replace(/^بلاغ من النزيل(?= — |$)/, () => tr('بلاغ من النزيل'));
+
+/* طلبات النزلاء اللي تنتظر. ترجع null لو سكربت 07 ما تشغّل */
+async function fetchGuests() {
+  const { data, error } = await sb.from('guest_requests').select('*').eq('status', 'pending').order('created_at');
+  if (!error) return data;
+  if (error.code === 'PGRST205') return null;
+  throw apiError(error);
+}
+
 /* نحول أسماء أعمدة القاعدة إلى الشكل اللي تقرأه الشاشات */
 async function fetchData() {
-  const [profiles, tickets, photos, history, items, vouchers, lines, movements, counts, countLines, origins] = await Promise.all([
+  const [profiles, tickets, photos, history, items, vouchers, lines, movements, counts, countLines, origins, guests] = await Promise.all([
     fetchAll('profiles', 'created_at', 'id'),
     fetchAll('tickets', 'no'),
     fetchAll('ticket_photos', 'id'),
@@ -108,6 +119,7 @@ async function fetchData() {
     fetchAll('stock_count_lines', 'count_id', 'item_id'),
     /* يرجع فاضي لغير المدير. ولو سكربت 03 ما تشغّل نكمل بدونه */
     fetchAll('ticket_origin', 'ticket_id').catch((err) => { if (err.code === 'PGRST205') return []; throw err; }),
+    fetchGuests(),
   ]);
   const time = (value) => (value ? Date.parse(value) : 0);
   const photosOf = groupBy(photos, 'ticket_id');
@@ -122,6 +134,9 @@ async function fetchData() {
   return {
     /* قبل تشغيل سكربت 06 ما فيه عمود فندق للحسابات */
     hotelAccounts: profiles.length > 0 && 'hotel' in profiles[0],
+    /* خريطة الغرف وبلاغات النزلاء تحتاج سكربت 07 */
+    extras: guests !== null,
+    guests: (guests || []).map((g) => ({ id: g.id, hotel: g.hotel, room: g.room, category: g.category, note: g.note || '', at: time(g.created_at) })),
     users: profiles.map((p) => ({
       id: p.id, username: p.username, name: p.full_name, role: p.role, active: p.active,
       specialty: p.specialty || '', shift: p.shift || '', phone: p.phone || '', empNo: p.emp_no || '', notes: p.notes || '',
@@ -129,10 +144,10 @@ async function fetchData() {
     })),
     tickets: tickets.map((t) => ({
       id: t.id, no: t.no, hotel: t.hotel || '', origin: originOf.get(t.id) || null, place: t.place, room: t.room, category: t.category, priority: t.priority,
-      description: t.description, status: t.status, dept: t.dept, createdBy: t.created_by, createdAt: time(t.created_at),
+      description: ticketText(t.description), occupancy: t.occupancy || '', visitTime: t.visit_time || '', status: t.status, dept: t.dept, createdBy: t.created_by, createdAt: time(t.created_at),
       assignedTo: t.assigned_to || '', assignedAt: time(t.assigned_at), closedAt: time(t.closed_at), resolution: t.resolution || '',
       photos: paths(t.id, 'report'), closePhotos: paths(t.id, 'close'),
-      history: (historyOf.get(t.id) || []).map((h) => ({ at: time(h.created_at), by: h.user_id, text: trServer(h.action) })),
+      history: (historyOf.get(t.id) || []).map((h) => ({ at: time(h.created_at), by: h.user_id, text: trServer(h.action), raw: h.action })),
     })),
     items: items.map((i) => ({
       id: i.id, code: i.code, name: i.name, category: i.category, unit: tr(i.unit), rawUnit: i.unit, qty: Number(i.qty), min: Number(i.min_qty),
@@ -158,7 +173,7 @@ async function fetchData() {
   };
 }
 
-const emptyData = () => ({ users: [], tickets: [], items: [], vouchers: [], movements: [], counts: [] });
+const emptyData = () => ({ users: [], tickets: [], items: [], vouchers: [], movements: [], counts: [], guests: [], extras: false });
 
 /* نسخة من البيانات في الذاكرة تقرأ منها الشاشات */
 const DB = {
@@ -239,6 +254,8 @@ let liveTimer;
 function startLive() {
   stopLive();
   sb.channel('tickets').on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, () => sync()).subscribe();
+  /* قناة مستقلة: لو الجدول مو موجود ما تتعطل قناة البلاغات */
+  if (DB.data.extras) sb.channel('guests').on('postgres_changes', { event: '*', schema: 'public', table: 'guest_requests' }, () => sync()).subscribe();
   liveTimer = setInterval(sync, 60000);
 }
 function stopLive() {

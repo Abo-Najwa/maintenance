@@ -6,7 +6,7 @@ const CATEGORY_NAMES = {
   electric: 'كهرباء', plumbing: 'سباكة', ac: 'تكييف وتبريد', carpentry: 'نجارة وأثاث',
   paint: 'دهان', electronics: 'تلفزيون وإلكترونيات', general: 'صيانة عامة',
 };
-const TITLES = { new: 'بلاغ جديد', assigned: 'بلاغ موجّه لك', closed: 'تم إنجاز البلاغ', test: 'إشعار تجريبي', low_stock: 'وصلت حد الطلب' };
+const TITLES = { new: 'بلاغ جديد', assigned: 'بلاغ موجّه لك', closed: 'تم إنجاز البلاغ', test: 'إشعار تجريبي', low_stock: 'وصلت حد الطلب', vacant: 'الغرفة صارت فاضية', guest: 'بلاغ من نزيل' };
 
 /* اللغة اللي اختارها صاحب الجوال */
 async function savedLanguage() {
@@ -31,7 +31,7 @@ function compose(message, lang) {
   const urgent = info.urgent && info.event !== 'closed' ? `${word('عاجل')}: ` : '';
   const place = info.place === 'room' ? `${word('غرفة')} ${info.room}` : info.room;
   return {
-    title: `${urgent}${word(TITLES[info.event])} #${info.no}`,
+    title: info.event === 'guest' ? word(TITLES.guest) : `${urgent}${word(TITLES[info.event])} #${info.no}`,
     body: [info.hotel && word(info.hotel), place, word(CATEGORY_NAMES[info.category])].filter(Boolean).join(' — '),
   };
 }
