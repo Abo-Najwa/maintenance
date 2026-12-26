@@ -6,7 +6,7 @@ const CATEGORY_NAMES = {
   electric: 'كهرباء', plumbing: 'سباكة', ac: 'تكييف وتبريد', carpentry: 'نجارة وأثاث',
   paint: 'دهان', electronics: 'تلفزيون وإلكترونيات', general: 'صيانة عامة',
 };
-const TITLES = { new: 'بلاغ جديد', assigned: 'بلاغ موجّه لك', closed: 'تم إنجاز البلاغ', test: 'إشعار تجريبي' };
+const TITLES = { new: 'بلاغ جديد', assigned: 'بلاغ موجّه لك', closed: 'تم إنجاز البلاغ', test: 'إشعار تجريبي', low_stock: 'وصلت حد الطلب' };
 
 /* اللغة اللي اختارها صاحب الجوال */
 async function savedLanguage() {
@@ -22,6 +22,12 @@ function compose(message, lang) {
   if (!info || !TITLES[info.event]) return message;
   const word = (text) => tr(text, null, lang);
   if (info.event === 'test') return { title: word(TITLES.test), body: word('الإشعارات شغّالة على هذا الجهاز') };
+  if (info.event === 'low_stock') {
+    return {
+      title: `${word(TITLES.low_stock)}: ${info.name}`,
+      body: tr('المتبقي {qty} {unit} — حد الطلب {min}', { qty: info.qty, unit: word(info.unit), min: info.min }, lang),
+    };
+  }
   const urgent = info.urgent && info.event !== 'closed' ? `${word('عاجل')}: ` : '';
   const place = info.place === 'room' ? `${word('غرفة')} ${info.room}` : info.room;
   return {

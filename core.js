@@ -64,6 +64,27 @@ const hotelOptions = (selected) => HOTELS
   .map((h) => `<option value="${esc(h)}"${h === selected ? ' selected' : ''}>${esc(tr(h))}</option>`)
   .join('');
 
+/* أدوار تتقيّد بفندق واحد لو انحدد لها (نفس القيد مطبق في القاعدة) */
+const HOTEL_BOUND = ['reception', 'housekeeping', 'supervisor'];
+const hotelOf = (user) => (HOTEL_BOUND.includes(user.role) ? user.hotel : '');
+
+/* قائمة فيها فندق المستخدم وحده */
+const onlyHotel = (name) => `<option value="${esc(name)}" selected>${esc(tr(name))}</option>`;
+
+/* على الآيفون نفتح قائمة المشاركة لأن التنزيل المباشر ما يشتغل داخل التطبيق المثبت */
+function downloadFile(name, blob) {
+  const file = new File([blob], name, { type: blob.type });
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file] }).catch(() => {});
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 /* ---------- موقع رافع البلاغ وجهازه ---------- */
 function getLocation() {
   return new Promise((resolve) => {

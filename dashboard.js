@@ -7,6 +7,7 @@ const Dashboard = (() => {
   let custom = { from: '', to: '' };
   let preview = false;
   let hotel = '';
+  let locked = ''; /* فندق المشرف المحدد له */
 
   /* ---------- التواريخ ---------- */
   const isoDay = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -129,6 +130,49 @@ const Dashboard = (() => {
       </div>`).join('');
   }
 
+  /* ---------- تصدير Excel ---------- */
+  /* بلاغات الفترة (وردت أو انقفلت فيها) ومعها المفتوحة الحين */
+  function exportReport() {
+    const r = range();
+    const inRange = (ts) => Boolean(ts) && isoDay(ts) >= r.from && isoDay(ts) <= r.to;
+    const tickets = DB.data.tickets.filter((t) => !hotel || t.hotel === hotel);
+    const list = tickets.filter((t) => t.status !== 'closed' || inRange(t.createdAt) || inRange(t.closedAt)).sort((a, b) => a.no - b.no);
+    const used = new Map();
+    const ofHotel = new Set(tickets.map((t) => t.id));
+    DB.data.vouchers.filter((v) => v.type === 'out' && v.date >= r.from && v.date <= r.to && (!hotel || ofHotel.has(v.ticketId)))
+      .forEach((v) => v.lines.forEach((l) => used.set(l.itemId, round3((used.get(l.itemId) || 0) + l.qty))));
+    if (!list.length && !used.size) return toast(tr('ما فيه بيانات في هذه الفترة'), 'error');
+
+    const who = (id) => (id ? DB.userName(id) : '');
+    const sheets = [{
+      name: tr('البلاغات'),
+      head: [tr('رقم البلاغ'), tr('الفندق'), tr('الموقع'), tr('التخصص'), tr('الأولوية'), tr('الحالة'), tr('وصف المشكلة'), tr('المُبلّغ'), tr('الفني'),
+        tr('وقت البلاغ'), tr('وقت الإقفال'), tr('المدة بالساعات'), tr('وش انعمل')],
+      rows: list.map((t) => {
+        const closed = t.status === 'closed';
+        return [t.no, t.hotel ? tr(t.hotel) : '', t.place === 'room' ? `${tr('غرفة')} ${t.room}` : t.room, CATEGORIES[t.category], PRIORITIES[t.priority],
+          STATUSES[t.status], t.description, who(t.createdBy), who(t.assignedTo), new Date(t.createdAt),
+          closed ? new Date(t.closedAt) : '', closed ? Math.round((t.closedAt - t.createdAt) / 360000) / 10 : '', closed ? t.resolution : ''];
+      }),
+    }];
+    if (!hotel) {
+      sheets.push({
+        name: tr('حسب الفندق'),
+        head: [tr('الفندق'), tr('وردت'), tr('أنجزنا'), tr('مفتوحة الآن')],
+        rows: HOTELS.map((name) => [tr(name),
+          tickets.filter((t) => t.hotel === name && inRange(t.createdAt)).length,
+          tickets.filter((t) => t.hotel === name && t.status === 'closed' && inRange(t.closedAt)).length,
+          tickets.filter((t) => t.hotel === name && t.status !== 'closed').length]),
+      });
+    }
+    sheets.push({
+      name: tr('المواد المصروفة'),
+      head: [tr('المادة'), tr('الكمية'), tr('الوحدة')],
+      rows: [...used].sort((a, b) => b[1] - a[1]).map(([id, qty]) => [DB.item(id)?.name || tr('مادة محذوفة'), qty, DB.item(id)?.unit || '']),
+    });
+    Xlsx.download(`reports-${r.from}-to-${r.to}.xlsx`, sheets);
+  }
+
   /* ---------- محتوى اللوحة ---------- */
   function body() {
     const hasReal = DB.data.tickets.some((t) => t.status === 'closed');
@@ -145,6 +189,7 @@ const Dashboard = (() => {
     const userName = (id) => src.users.find((u) => u.id === id)?.name || '—';
     const place = (t) => esc(t.place === 'room' ? `${tr('غرفة')} ${t.room}` : t.room);
     const link = (href) => (sample ? '#/dashboard' : href);
+    const low = sample ? [] : DB.data.items.filter((i) => i.qty <= i.min);
 
     const cols = buckets(r).map((b) => ({
       ...b,
@@ -197,6 +242,10 @@ const Dashboard = (() => {
         ${stat(link('#/tickets/list'), `${tr('مفتوحة الآن')}${late.length ? ` (${late.length} ${tr('أكثر من يوم)')}` : ''}`, open.length, late.length ? 'red' : 'amber', 'alert')}
         ${stat(link('#/tickets/list/closed'), tr('متوسط وقت الإنجاز'), average(done), 'blue', 'clock')}
       </div>
+
+      ${low.length ? `<section class="card" id="low-stock"><h2>${tr('مواد تحتاج طلب')} (${low.length})</h2>${table([tr('الرمز'), tr('المادة'), tr('الرصيد'), tr('حد الطلب')], low.map((i) => ({
+        href: `#/store/item/${i.id}`, cells: [esc(i.code), esc(i.name), `<span class="badge s-new">${i.qty} ${esc(i.unit)}</span>`, i.min],
+      })))}</section>` : ''}
 
       ${r.from !== r.to ? `<section class="card"><h2>${tr('البلاغات المنجزة والواردة')}</h2>${trendChart(cols)}</section>` : ''}
 
@@ -253,17 +302,23 @@ const Dashboard = (() => {
     });
   }
 
-  function home() {
+  function home(user) {
+    const mine = hotelOf(user);
+    if (mine) hotel = mine;
+    else if (locked) hotel = '';
+    locked = mine;
+    const excel = ['admin', 'manager'].includes(user.role)
+      ? `<button class="btn no-print" id="excel">${icon('stockIn')} ${tr('تصدير Excel')}</button>` : '';
     return {
       html: `
-        ${pageHeader('chart', tr('لوحة مدير الصيانة'), tr('وش اشتغلنا'), `<a class="btn no-print" href="#/tickets/techs">${icon('users')} ${tr('الفنيين')}</a><button class="btn no-print" id="print">${icon('printer')} ${tr('طباعة التقرير')}</button>`)}
+        ${pageHeader('chart', tr('لوحة مدير الصيانة'), tr('وش اشتغلنا'), `<a class="btn no-print" href="#/tickets/techs">${icon('users')} ${tr('الفنيين')}</a>${excel}<button class="btn no-print" id="print">${icon('printer')} ${tr('طباعة التقرير')}</button>`)}
         <div class="filters periods no-print">
           ${Object.entries(PERIODS).map(([key, label]) => `<button type="button" class="chip${key === period ? ' active' : ''}" data-period="${key}" aria-pressed="${key === period}">${label}</button>`).join('')}
           <span class="custom"${period === 'custom' ? '' : ' hidden'}>
             <label>${tr('من')} <input type="date" name="from" value="${esc(custom.from)}"></label>
             <label>${tr('إلى')} <input type="date" name="to" value="${esc(custom.to)}"></label>
           </span>
-          <select id="dash-hotel" aria-label="${tr('الفندق')}"><option value="">${tr('كل الفنادق')}</option>${hotelOptions(hotel)}</select>
+          <select id="dash-hotel" aria-label="${tr('الفندق')}"${mine ? ' disabled' : ''}>${mine ? onlyHotel(mine) : `<option value="">${tr('كل الفنادق')}</option>${hotelOptions(hotel)}`}</select>
         </div>
         <div id="dash-body"></div>`,
       mount(root) {
@@ -302,6 +357,7 @@ const Dashboard = (() => {
           preview = button.dataset.preview === 'on';
           redraw();
         });
+        $('#excel', root)?.addEventListener('click', exportReport);
         $('#print', root).addEventListener('click', () => window.print());
         draw();
       },

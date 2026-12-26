@@ -25,7 +25,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 /* ---------- الأخطاء ---------- */
 function apiError(error) {
   const message = error?.message || String(error);
-  const notReady = tr('قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 05 بالترتيب)');
+  const notReady = tr('قاعدة البيانات غير جاهزة أو غير محدثة. شغّل ملفات SQL في Supabase (من 01 إلى 06 بالترتيب)');
   const known = {
     PGRST202: notReady,
     PGRST205: notReady,
@@ -59,6 +59,17 @@ async function invoke(name, body) {
   throw apiError(error);
 }
 const manageUser = (body) => invoke('manage-user', body);
+
+/* ننشئ الحساب ثم نربطه بفندقه. يرجع false لو انضاف بدون الفندق */
+async function createAccount(fields, hotel) {
+  const { id } = await manageUser({ action: 'create', ...fields });
+  if (!hotel) return true;
+  try { await updateRow('profiles', id, { hotel }); return true; }
+  catch {
+    toast(tr('انضاف الحساب لكن ما انحفظ الفندق، عدّله من قائمة المستخدمين'), 'error');
+    return false;
+  }
+}
 
 /* ---------- تحميل البيانات ---------- */
 /* Supabase يرجع 1000 سطر كحد أقصى في الطلب، فنكمل على دفعات */
@@ -109,9 +120,12 @@ async function fetchData() {
   const paths = (id, kind) => (photosOf.get(id) || []).filter((p) => p.kind === kind).map((p) => p.path);
 
   return {
+    /* قبل تشغيل سكربت 06 ما فيه عمود فندق للحسابات */
+    hotelAccounts: profiles.length > 0 && 'hotel' in profiles[0],
     users: profiles.map((p) => ({
       id: p.id, username: p.username, name: p.full_name, role: p.role, active: p.active,
       specialty: p.specialty || '', shift: p.shift || '', phone: p.phone || '', empNo: p.emp_no || '', notes: p.notes || '',
+      hotel: p.hotel || '',
     })),
     tickets: tickets.map((t) => ({
       id: t.id, no: t.no, hotel: t.hotel || '', origin: originOf.get(t.id) || null, place: t.place, room: t.room, category: t.category, priority: t.priority,

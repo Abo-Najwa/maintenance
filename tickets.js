@@ -75,7 +75,7 @@ const Tickets = (() => {
           <div class="chips">${chips}</div>
           <div class="filters">
             <input type="search" id="q" placeholder="${tr('ابحث برقم البلاغ أو الغرفة أو الوصف...')}">
-            <select id="hotel"><option value="">${tr('كل الفنادق')}</option>${hotelOptions()}</select>
+            <select id="hotel"${hotelOf(user) ? ' hidden' : ''}><option value="">${tr('كل الفنادق')}</option>${hotelOptions()}</select>
             <select id="cat"><option value="">${tr('كل التخصصات')}</option>${options(CATEGORIES)}</select>
           </div>
           <div id="results"></div>
@@ -105,7 +105,8 @@ const Tickets = (() => {
       html: `
         ${pageHeader('plus', tr('بلاغ جديد'), tr('بلاغات الصيانة / بلاغ جديد'))}
         <form class="card form" id="ticket-form">
-          <label class="field full"><span>${tr('اسم الفندق')}</span><select name="hotel" required><option value="">${tr('اختر الفندق...')}</option>${hotelOptions(localStorage.getItem('hms.hotel'))}</select></label>
+          <label class="field full"><span>${tr('اسم الفندق')}</span><select name="hotel" required>${hotelOf(user) ? onlyHotel(hotelOf(user))
+            : `<option value="">${tr('اختر الفندق...')}</option>${hotelOptions(localStorage.getItem('hms.hotel'))}`}</select></label>
           <div class="field">
             <span>${tr('مكان المشكلة')}</span>
             <div class="segmented">
@@ -319,8 +320,10 @@ const Tickets = (() => {
 
   function assignModal(t) {
     const load = (id) => DB.data.tickets.filter((x) => x.assignedTo === id && x.status !== 'closed').length;
-    const techs = DB.data.users.filter((u) => u.role === 'technician' && u.active);
-    const option = (u) => `<option value="${u.id}"${u.id === t.assignedTo ? ' selected' : ''}>${esc(u.name)} — ${CATEGORIES[u.specialty] || ''}${u.shift ? ` — ${SHIFTS[u.shift]}` : ''} (${load(u.id)} ${tr('مفتوحة)')}</option>`;
+    /* فنيين فندق البلاغ أولاً */
+    const techs = DB.data.users.filter((u) => u.role === 'technician' && u.active)
+      .sort((a, b) => (b.hotel === t.hotel) - (a.hotel === t.hotel));
+    const option = (u) => `<option value="${u.id}"${u.id === t.assignedTo ? ' selected' : ''}>${esc(u.name)} — ${CATEGORIES[u.specialty] || ''}${u.shift ? ` — ${SHIFTS[u.shift]}` : ''}${u.hotel ? ` — ${esc(tr(u.hotel))}` : ''} (${load(u.id)} ${tr('مفتوحة)')}</option>`;
     const match = techs.filter((u) => u.specialty === t.category);
     const others = techs.filter((u) => u.specialty !== t.category);
     openModal(`${tr('توجيه بلاغ')} #${t.no}`, `

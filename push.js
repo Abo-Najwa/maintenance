@@ -2,8 +2,8 @@
 /* إشعارات الجوال: تسجيل الجهاز، وبطاقة التفعيل في الصفحات الرئيسية */
 
 const Push = (() => {
-  /* مين يوصله إشعار: المشرفين والفنيين ورافعي البلاغات */
-  const ROLES_NOTIFIED = ['admin', 'manager', 'supervisor', 'technician', 'reception', 'housekeeping'];
+  /* مين يوصله إشعار: المشرفين والفنيين ورافعي البلاغات وأمين المستودع */
+  const ROLES_NOTIFIED = ['admin', 'manager', 'supervisor', 'technician', 'reception', 'housekeeping', 'storekeeper'];
   let registration = null;
   let current = { state: '' };
   let key = '';

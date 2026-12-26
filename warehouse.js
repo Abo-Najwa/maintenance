@@ -43,6 +43,22 @@ const Warehouse = (() => {
     };
   }
 
+  /* ---------- تصدير Excel ---------- */
+  function exportStock() {
+    const { items, movements } = DB.data;
+    if (!items.length) return toast(tr('لا توجد مواد'), 'error');
+    Xlsx.download(`stock-${todayInput()}.xlsx`, [{
+      name: tr('المواد'),
+      head: [tr('الرمز'), tr('المادة'), tr('التصنيف'), tr('الرصيد'), tr('الوحدة'), tr('حد الطلب'), tr('يحتاج طلب')],
+      rows: items.map((i) => [i.code, i.name, CATEGORIES[i.category], i.qty, i.unit, i.min, isLow(i) ? tr('نعم') : tr('لا')]),
+    }, {
+      name: tr('حركة المخزون'),
+      head: [tr('التاريخ'), tr('الرمز'), tr('المادة'), tr('النوع'), tr('الكمية'), tr('الرصيد بعدها'), tr('المرجع'), tr('بواسطة')],
+      rows: [...movements].reverse().map((m) => [new Date(m.at), DB.item(m.itemId)?.code || '', DB.item(m.itemId)?.name || tr('مادة محذوفة'),
+        MOVE_TYPES[m.type], m.qty, m.balance, m.ref, DB.userName(m.by)]),
+    }]);
+  }
+
   /* ---------- المواد ---------- */
   function itemModal(item) {
     openModal(item ? tr('تعديل مادة') : tr('إضافة مادة'), `
@@ -71,7 +87,7 @@ const Warehouse = (() => {
     const lowOnly = filter === 'low';
     return {
       html: `
-        ${pageHeader('box', tr('المواد'), tr('المستودع / المواد'), `<button class="btn primary" id="add">${icon('plus')} ${tr('إضافة مادة')}</button>`)}
+        ${pageHeader('box', tr('المواد'), tr('المستودع / المواد'), `${['admin', 'manager', 'storekeeper'].includes(user.role) ? `<button class="btn" id="excel">${icon('stockIn')} ${tr('تصدير Excel')}</button>` : ''}<button class="btn primary" id="add">${icon('plus')} ${tr('إضافة مادة')}</button>`)}
         <section class="card">
           <div class="filters">
             <input type="search" id="q" placeholder="${tr('ابحث باسم المادة أو الرمز...')}">
@@ -93,6 +109,7 @@ const Warehouse = (() => {
         };
         $$('.filters input, .filters select', root).forEach((el) => el.addEventListener('input', draw));
         $('#add', root).addEventListener('click', () => itemModal());
+        $('#excel', root)?.addEventListener('click', exportStock);
         draw();
       },
     };

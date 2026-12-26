@@ -32,6 +32,7 @@ const Technicians = (() => {
         <label class="field"><span>${tr('الرقم الوظيفي')}</span><input name="empNo" dir="ltr" maxlength="20" value="${esc(tech?.empNo)}"></label>
       </div>
       <label class="field"><span>${tr('ملاحظات')}</span><textarea name="notes" rows="2" maxlength="300">${esc(tech?.notes)}</textarea></label>
+      ${DB.data.hotelAccounts ? `<label class="field"><span>${tr('الفندق')}</span><select name="hotel"><option value="">${tr('كل الفنادق')}</option>${hotelOptions(tech?.hotel)}</select></label>` : ''}
       <p class="hint">${tr('بيانات دخول الفني للنظام، عشان يشوف مهامه ويقفلها بالصور:')}</p>
       <div class="row">
         <label class="field"><span>${tr('اسم المستخدم')}</span><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" title="${tr('حروف إنجليزية وأرقام، 3 على الأقل')}" dir="ltr" autocomplete="off" value="${esc(username)}"${tech ? ' readonly' : ''}></label>
@@ -47,14 +48,15 @@ const Technicians = (() => {
           full_name: name, specialty: v.specialty, shift: v.shift || null,
           phone: v.phone.trim(), emp_no: v.empNo.trim(), notes: v.notes.trim(),
         };
+        const place = DB.data.hotelAccounts ? { hotel: v.hotel || null } : {};
         if (tech) {
           await save(async () => {
-            await updateRow('profiles', tech.id, fields);
+            await updateRow('profiles', tech.id, { ...fields, ...place });
             if (v.password) await manageUser({ action: 'password', id: tech.id, password: v.password });
           });
           toast(tr('تم حفظ بيانات الفني'));
         } else {
-          await save(() => manageUser({ action: 'create', username: login, password: v.password, role: 'technician', ...fields }));
+          await save(() => createAccount({ username: login, password: v.password, role: 'technician', ...fields }, place.hotel));
           alert(tr('تمت إضافة الفني.\n\nاسم المستخدم: {login}\nكلمة المرور: {password}\n\nانسخها الحين، ما تظهر مرة ثانية.', { login, password: v.password }));
           celebrate(tr('تمت إضافة الفني'));
         }
@@ -91,6 +93,7 @@ const Technicians = (() => {
           ${detail(tr('الجوال'), u.phone ? `<a class="ltr" href="tel:${esc(u.phone.replace(/[^\d+]/g, ''))}">${esc(u.phone)}</a>` : '—')}
           ${detail(tr('الرقم الوظيفي'), u.empNo ? `<span class="ltr">${esc(u.empNo)}</span>` : '—')}
           ${detail(tr('الوردية'), SHIFTS[u.shift] || '—')}
+          ${DB.data.hotelAccounts ? detail(tr('الفندق'), esc(u.hotel ? tr(u.hotel) : tr('كل الفنادق'))) : ''}
           ${detail(tr('اسم المستخدم'), `<span class="ltr">${esc(u.username)}</span>`)}
         </dl>
         ${u.notes ? `<p class="hint pre">${esc(u.notes)}</p>` : ''}

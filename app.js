@@ -38,7 +38,7 @@ function renderLogin() {
       const user = await signIn(form.elements.username.value, form.elements.password.value);
       startLive();
       /* لو جاء من إشعار نوديه لنفس البلاغ */
-      const start = location.hash.startsWith('#/tickets/view/') ? location.hash : user.role === 'manager' ? '#/dashboard' : '#/apps';
+      const start = /^#\/(tickets\/view|store\/item)\//.test(location.hash) ? location.hash : user.role === 'manager' ? '#/dashboard' : '#/apps';
       if (location.hash === start) render();
       else location.hash = start;
     } catch (err) {
@@ -58,13 +58,15 @@ async function logout() {
   else render();
 }
 
+const roleLine = (user) => `${ROLES[user.role]}${hotelOf(user) ? ` · ${esc(tr(hotelOf(user)))}` : ''}`;
+
 /* ---------- شاشة التطبيقات ---------- */
 function renderLauncher(user) {
   $('#root').innerHTML = `
     <main class="launcher">
       ${NETWORK_BG}
       <header>
-        <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${ROLES[user.role]}</small></div></div>
+        <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${roleLine(user)}</small></div></div>
         <div class="actions">
           ${langSelect()}
           ${user.role === 'admin' ? `<a class="btn" href="#/settings">${icon('settings')} ${tr('الإعدادات')}</a>` : ''}
@@ -98,9 +100,19 @@ function userModal(target) {
       <label class="field"><span>${tr('الدور')}</span><select name="role">${options(ROLES, target?.role || 'technician')}</select></label>
       <label class="field"><span>${tr('تخصص الفني')}</span><select name="specialty">${options(CATEGORIES, target?.specialty)}</select></label>
     </div>
+    ${DB.data.hotelAccounts ? `<label class="field"><span>${tr('الفندق')}</span><select name="hotel">
+      <option value="">${tr('اختر الفندق...')}</option><option value="*"${target && !target.hotel ? ' selected' : ''}>${tr('كل الفنادق')}</option>${hotelOptions(target?.hotel)}</select></label>` : ''}
     ${target ? `<label class="check"><input type="checkbox" name="active"${target.active ? ' checked' : ''}> ${tr('الحساب مفعّل')}</label>` : ''}`, {
     onOpen: (form) => {
-      const sync = () => { form.elements.specialty.disabled = form.elements.role.value !== 'technician'; };
+      const sync = () => {
+        const role = form.elements.role.value;
+        form.elements.specialty.disabled = role !== 'technician';
+        const hotel = form.elements.hotel;
+        if (!hotel) return;
+        hotel.disabled = !HOTEL_BOUND.includes(role) && role !== 'technician';
+        /* الاستقبال والهاوسكيبنق لازم تختار لهم بنفسك، حتى ما ينفتح لهم الكل بالغلط */
+        hotel.required = ['reception', 'housekeeping'].includes(role);
+      };
       form.elements.role.addEventListener('change', sync);
       sync();
     },
@@ -108,26 +120,23 @@ function userModal(target) {
       const name = v.name.trim();
       if (!name) throw new Error(tr('عبّئ الاسم'));
       const fields = { full_name: name, role: v.role, specialty: v.role === 'technician' ? v.specialty : null };
+      const place = DB.data.hotelAccounts ? { hotel: v.hotel && v.hotel !== '*' ? v.hotel : null } : {};
       if (target) {
         await save(async () => {
-          await updateRow('profiles', target.id, { ...fields, active: v.active === 'on' });
+          await updateRow('profiles', target.id, { ...fields, ...place, active: v.active === 'on' });
           if (v.password) await manageUser({ action: 'password', id: target.id, password: v.password });
         });
         toast(tr('تم الحفظ'));
       } else {
-        await save(() => manageUser({ action: 'create', username: v.username.trim().toLowerCase(), password: v.password, ...fields }));
-        toast(tr('تمت إضافة المستخدم'));
+        const saved = await save(() => createAccount({ username: v.username.trim().toLowerCase(), password: v.password, ...fields }, place.hotel));
+        if (saved) toast(tr('تمت إضافة المستخدم'));
       }
     },
   });
 }
 
 function exportData() {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(DB.data, null, 1)], { type: 'application/json' }));
-  link.download = `data-${todayInput()}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  downloadFile(`data-${todayInput()}.json`, new Blob([JSON.stringify(DB.data, null, 1)], { type: 'application/json' }));
 }
 
 const Settings = {
@@ -141,8 +150,9 @@ const Settings = {
         ${pageHeader('settings', tr('الإعدادات'), tr('الرئيسية / الإعدادات'), `<button class="btn primary" id="add-user">${icon('plus')} ${tr('إضافة مستخدم')}</button>`)}
         <section class="card">
           <h2>${tr('المستخدمين')}</h2>
-          ${table([tr('الاسم'), tr('اسم المستخدم'), tr('الدور'), tr('التخصص'), tr('الحالة'), ''], DB.data.users.map((u) => ({
+          ${table([tr('الاسم'), tr('اسم المستخدم'), tr('الدور'), tr('التخصص'), tr('الفندق'), tr('الحالة'), ''], DB.data.users.map((u) => ({
             cells: [esc(u.name), `<span class="ltr">${esc(u.username)}</span>`, ROLES[u.role], CATEGORIES[u.specialty] || '—',
+              esc(u.hotel ? tr(u.hotel) : tr('كل الفنادق')),
               `<span class="badge ${u.active ? 's-closed' : 's-new'}">${u.active ? tr('مفعّل') : tr('موقوف')}</span>`,
               `<button class="btn small" data-edit="${u.id}">${tr('تعديل')}</button>`],
           })))}
@@ -191,7 +201,7 @@ function renderApp(user, app, pageKey, param) {
           <div class="spacer"></div>
           ${newCount ? `<a class="notice" href="#/tickets/list/new">${icon('bell')} ${tr('بلاغات بانتظار التوجيه')} <i>${newCount}</i></a>` : ''}
           ${langSelect()}
-          <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${ROLES[user.role]}</small></div></div>
+          <div class="who"><span class="avatar">${esc(user.name[0])}</span><div><b>${esc(user.name)}</b><small>${roleLine(user)}</small></div></div>
           <button class="icon-btn" id="logout" aria-label="${tr('تسجيل الخروج')}" title="${tr('تسجيل الخروج')}">${icon('logout')}</button>
         </header>
         <div class="content" id="content">${page.html}</div>
